@@ -1,0 +1,509 @@
+// Roadeport — database schema
+// Docs: docs/DATABASE.md explains every design decision in this file.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────
+
+enum Role {
+  CITIZEN
+  OFFICIAL
+  ADMIN
+}
+
+enum IssueStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  UNDER_PROCESS
+  WORK_IN_PROGRESS
+  RESOLVED
+  REJECTED
+  REOPENED
+}
+
+// Declaration order matters: Postgres sorts enums by declaration order,
+// so `ORDER BY priority ASC` puts RED first ("highest priority").
+enum Priority {
+  RED
+  YELLOW
+  GREEN
+}
+
+enum RejectionReason {
+  DUPLICATE
+  INVALID
+  MISLEADING
+  INAPPROPRIATE
+  OUT_OF_JURISDICTION
+  OTHER
+}
+
+enum IssueImageType {
+  REPORT // uploaded by the citizen with the report
+  RESOLUTION_EVIDENCE // uploaded by an official after repair
+}
+
+enum NotificationType {
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  ASSIGNED
+  NEW_COMMENT
+  OFFICIAL_RESPONSE
+  SYSTEM
+}
+
+enum FlagStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+// ─────────────────────────────────────────────────────────────
+// Authentication (shape required by Better Auth)
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  // Never settable from the sign-up form (Better Auth `input: false`).
+  // Only an ADMIN can promote a user to OFFICIAL/ADMIN.
+  role          Role      @default(CITIZEN)
+  // Soft-disable instead of deleting a user who owns reports/audit history.
+  deactivatedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions Session[]
+  accounts Account[]
+
+  issues           RoadIssue[]        @relation("IssueReporter")
+  votes            Vote[]
+  comments         Comment[]          @relation("CommentAuthor")
+  hiddenComments   Comment[]          @relation("CommentModerator")
+  follows          IssueFollower[]
+  notifications    Notification[]
+  statusUpdates    IssueUpdate[]
+  priorityChanges  PriorityChange[]
+  assignmentsGiven IssueAssignment[]  @relation("AssignedBy")
+  assignmentsTaken IssueAssignment[]  @relation("AssignedTo")
+  departments      DepartmentMember[]
+  uploadedImages   IssueImage[]
+  flagsRaised      ContentFlag[]      @relation("FlagReporter")
+  flagsReviewed    ContentFlag[]      @relation("FlagReviewer")
+  auditLogs        AuditLog[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// One row per login method. For email/password, `password` holds the
+// scrypt hash produced by Better Auth (this is our "passwordHash").
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Geography & organisation
+// ─────────────────────────────────────────────────────────────
+
+// A geographic area an authority is responsible for (MVP: one city).
+// Officials may only manage issues inside jurisdictions of their departments.
+model Jurisdiction {
+  id        String   @id @default(cuid())
+  name      String   @unique // e.g. "Greater Mumbai"
+  city      String // normalised lower-case city name used for matching
+  state     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  departments Department[]
+  issues      RoadIssue[]
+
+  @@index([city])
+  @@map("jurisdictions")
+}
+
+model Department {
+  id             String       @id @default(cuid())
+  name           String
+  description    String?
+  jurisdictionId String
+  jurisdiction   Jurisdiction @relation(fields: [jurisdictionId], references: [id], onDelete: Restrict)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  members        DepartmentMember[]
+  assignedIssues RoadIssue[]
+  assignments    IssueAssignment[]
+
+  @@unique([jurisdictionId, name])
+  @@map("departments")
+}
+
+// Which officials belong to which department (and therefore jurisdiction).
+model DepartmentMember {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  title        String? // e.g. "Junior Engineer"
+  createdAt    DateTime   @default(now())
+
+  @@unique([userId, departmentId])
+  @@index([departmentId])
+  @@map("department_members")
+}
+
+// Admin-managed lookup table (an enum could not be edited at runtime).
+model IssueCategory {
+  id          String   @id @default(cuid())
+  slug        String   @unique // e.g. "pothole"
+  name        String // e.g. "Pothole"
+  description String?
+  icon        String? // lucide icon name
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  issues RoadIssue[]
+
+  @@map("issue_categories")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Road issues
+// ─────────────────────────────────────────────────────────────
+
+model RoadIssue {
+  id              String        @id @default(cuid())
+  // Human-friendly public reference, shown as e.g. "RDP-1042".
+  referenceNumber Int           @unique @default(autoincrement())
+  title           String
+  description     String
+  remarks         String? // optional extra notes from the reporter
+  categoryId      String
+  category        IssueCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  status   IssueStatus @default(PENDING_VERIFICATION)
+  // Independent from status. NULL = not yet assessed by an official.
+  priority Priority?
+
+  // Location — required: an issue cannot exist without one.
+  latitude  Float
+  longitude Float
+  address   String?
+  landmark  String?
+  locality  String?
+  city      String?
+
+  createdById String
+  createdBy   User   @relation("IssueReporter", fields: [createdById], references: [id], onDelete: Restrict)
+
+  jurisdictionId String?
+  jurisdiction   Jurisdiction? @relation(fields: [jurisdictionId], references: [id], onDelete: SetNull)
+
+  // Current assignment (history lives in IssueAssignment).
+  assignedDepartmentId String?
+  assignedDepartment   Department? @relation(fields: [assignedDepartmentId], references: [id], onDelete: SetNull)
+
+  rejectionReason RejectionReason?
+  duplicateOfId   String?
+  duplicateOf     RoadIssue?       @relation("Duplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates      RoadIssue[]      @relation("Duplicates")
+
+  // Denormalised counters, updated in the same transaction as the vote/comment.
+  // They make "sort by most upvoted" an index scan instead of a COUNT(*) join.
+  upvoteCount  Int @default(0)
+  commentCount Int @default(0)
+
+  resolvedAt DateTime?
+  // Soft delete: hidden from everyone, history kept.
+  deletedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  images          IssueImage[]
+  votes           Vote[]
+  comments        Comment[]
+  followers       IssueFollower[]
+  updates         IssueUpdate[]
+  priorityChanges PriorityChange[]
+  assignments     IssueAssignment[]
+  notifications   Notification[]
+  flags           ContentFlag[]
+
+  @@index([status, createdAt])
+  @@index([priority])
+  @@index([categoryId])
+  @@index([createdAt])
+  @@index([upvoteCount])
+  @@index([createdById])
+  @@index([jurisdictionId, status])
+  @@index([assignedDepartmentId])
+  @@index([city, locality])
+  // Bounding-box map queries (lat BETWEEN … AND lng BETWEEN …). PostGIS later.
+  @@index([latitude, longitude])
+  @@map("road_issues")
+}
+
+model IssueImage {
+  id            String         @id @default(cuid())
+  issueId       String
+  issue         RoadIssue      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  imageUrl      String
+  imagePublicId String // storage-provider key, needed to delete/transform
+  imageType     IssueImageType @default(REPORT)
+  width         Int?
+  height        Int?
+  bytes         Int?
+  // Set when the image is evidence attached to a specific status update.
+  issueUpdateId String?
+  issueUpdate   IssueUpdate?   @relation(fields: [issueUpdateId], references: [id], onDelete: SetNull)
+  uploadedById  String
+  uploadedBy    User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  createdAt     DateTime       @default(now())
+
+  @@index([issueId, imageType])
+  @@map("issue_images")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Community
+// ─────────────────────────────────────────────────────────────
+
+model Vote {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issueId   String
+  issue     RoadIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  // One vote per user per issue — enforced by the database, not the UI.
+  @@unique([userId, issueId])
+  @@index([issueId])
+  @@map("votes")
+}
+
+model Comment {
+  id         String    @id @default(cuid())
+  issueId    String
+  issue      RoadIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User      @relation("CommentAuthor", fields: [userId], references: [id], onDelete: Restrict)
+  content    String
+  // Marks replies from officials so the UI can badge them.
+  isOfficial Boolean   @default(false)
+
+  // Moderation (hidden comments stay in the DB for accountability).
+  hiddenAt     DateTime?
+  hiddenById   String?
+  hiddenBy     User?     @relation("CommentModerator", fields: [hiddenById], references: [id], onDelete: SetNull)
+  hiddenReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  flags ContentFlag[]
+
+  @@index([issueId, createdAt])
+  @@index([userId])
+  @@map("comments")
+}
+
+model IssueFollower {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issueId   String
+  issue     RoadIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, issueId])
+  @@index([issueId])
+  @@map("issue_followers")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Lifecycle & administration (append-only history)
+// ─────────────────────────────────────────────────────────────
+
+// Status timeline. One row per transition; never updated or deleted.
+// previousStatus is NULL for the initial "report submitted" entry.
+model IssueUpdate {
+  id              String           @id @default(cuid())
+  issueId         String
+  issue           RoadIssue        @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  previousStatus  IssueStatus?
+  newStatus       IssueStatus
+  remarks         String?
+  rejectionReason RejectionReason?
+  updatedById     String
+  updatedBy       User             @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt       DateTime         @default(now())
+
+  evidence IssueImage[]
+
+  @@index([issueId, createdAt])
+  @@map("issue_updates")
+}
+
+// Priority history, kept separately so status & priority stay independent.
+// Later the AI risk engine will add rows with its score and factors here.
+model PriorityChange {
+  id               String    @id @default(cuid())
+  issueId          String
+  issue            RoadIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  previousPriority Priority?
+  newPriority      Priority?
+  reason           String?
+  changedById      String
+  changedBy        User      @relation(fields: [changedById], references: [id], onDelete: Restrict)
+  createdAt        DateTime  @default(now())
+
+  @@index([issueId, createdAt])
+  @@map("priority_changes")
+}
+
+model IssueAssignment {
+  id           String     @id @default(cuid())
+  issueId      String
+  issue        RoadIssue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  assignedToId String? // optional specific official
+  assignedTo   User?      @relation("AssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedById String
+  assignedBy   User       @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  notes        String?
+  assignedAt   DateTime   @default(now())
+
+  @@index([issueId, assignedAt])
+  @@index([departmentId])
+  @@index([assignedToId])
+  @@map("issue_assignments")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issueId   String?
+  issue     RoadIssue?       @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  readAt    DateTime? // NULL = unread
+  createdAt DateTime         @default(now())
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+// Citizen-raised flags on inappropriate issues or comments, reviewed by admins.
+model ContentFlag {
+  id           String     @id @default(cuid())
+  issueId      String?
+  issue        RoadIssue? @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  commentId    String?
+  comment      Comment?   @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  reporterId   String
+  reporter     User       @relation("FlagReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason       String
+  status       FlagStatus @default(OPEN)
+  reviewedById String?
+  reviewedBy   User?      @relation("FlagReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  createdAt    DateTime   @default(now())
+
+  @@index([status, createdAt])
+  @@map("content_flags")
+}
+
+// Every privileged action. Deliberately NOT a foreign key to the entity,
+// so the log survives even if the entity is later removed.
+model AuditLog {
+  id            String   @id @default(cuid())
+  performedById String?
+  performedBy   User?    @relation(fields: [performedById], references: [id], onDelete: SetNull)
+  action        String // e.g. "issue.verify", "user.role.change"
+  entityType    String // e.g. "RoadIssue"
+  entityId      String
+  metadata      Json?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([performedById])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// Better Auth rate-limit counters. Stored in Postgres (not memory) so limits
+// hold across serverless instances on Vercel without adding Redis.
+model RateLimit {
+  id          String @id @default(cuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rate_limits")
+}

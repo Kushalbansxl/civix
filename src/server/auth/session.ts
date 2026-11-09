@@ -1,0 +1,53 @@
+import "server-only";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import type { Role } from "@/generated/prisma/enums";
+import { hasPermission, homePathForRole, type Permission } from "@/lib/auth/permissions";
+import { auth } from "./auth";
+
+/**
+ * Data Access Layer for authentication.
+ *
+ * Every server component, server action and route handler gets the user
+ * from here — never from client input. Returns a narrow object so sensitive
+ * fields (session token, etc.) are never passed to client components.
+ */
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+  role: Role;
+};
+
+/** The signed-in user, or null. Deduplicated per request via React `cache`. */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+
+  const { user } = session;
+  if (user.deactivatedAt) return null;
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    image: user.image ?? null,
+    role: user.role as Role,
+  };
+});
+
+/** For pages: redirects to /login when signed out. */
+export async function requireUser(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  return user;
+}
+
+/** For pages: redirects users who lack the permission to their own home. */
+export async function requirePermission(permission: Permission): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!hasPermission(user.role, permission)) redirect(homePathForRole(user.role));
+  return user;
+}

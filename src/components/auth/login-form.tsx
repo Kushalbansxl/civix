@@ -1,0 +1,100 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { AlertCircle } from "lucide-react";
+import { TextField } from "@/components/forms/text-field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { FieldGroup } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
+import { signIn } from "@/lib/auth-client";
+import { authErrorMessage } from "@/lib/auth/errors";
+import { homePathForRole } from "@/lib/auth/permissions";
+import { fieldErrorsFrom, type FieldErrors } from "@/lib/form";
+import { safeRedirectPath, signInSchema, type SignInInput } from "@/lib/validations/auth";
+
+export function LoginForm() {
+  const router = useRouter();
+  const next = safeRedirectPath(useSearchParams().get("next"));
+  const [errors, setErrors] = useState<FieldErrors<SignInInput>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+
+    const parsed = signInSchema.safeParse(Object.fromEntries(new FormData(event.currentTarget)));
+    if (!parsed.success) {
+      setErrors(fieldErrorsFrom(parsed.error));
+      return;
+    }
+    setErrors({});
+    setPending(true);
+
+    const { data, error } = await signIn.email(parsed.data);
+    if (error) {
+      setFormError(authErrorMessage(error));
+      setPending(false);
+      return;
+    }
+
+    // Keep `pending` true while navigating so the button can't be re-submitted.
+    router.replace(next ?? homePathForRole(data.user.role ?? "CITIZEN"));
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-6">
+      <div className="space-y-1.5">
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+        <p className="text-sm text-muted-foreground">Sign in to report and track road issues.</p>
+      </div>
+
+      {formError && (
+        <Alert variant="destructive">
+          <AlertCircle aria-hidden />
+          <AlertDescription>{formError}</AlertDescription>
+        </Alert>
+      )}
+
+      <FieldGroup>
+        <TextField
+          name="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          error={errors.email}
+          disabled={pending}
+          autoFocus
+        />
+        <TextField
+          name="password"
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          error={errors.password}
+          disabled={pending}
+        />
+      </FieldGroup>
+
+      <Button type="submit" className="w-full" size="lg" disabled={pending}>
+        {pending && <Spinner />}
+        {pending ? "Signing in…" : "Sign in"}
+      </Button>
+
+      <p className="text-center text-sm text-muted-foreground">
+        New to Roadeport?{" "}
+        <Link
+          href={next ? `/register?next=${encodeURIComponent(next)}` : "/register"}
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Create an account
+        </Link>
+      </p>
+    </form>
+  );
+}
