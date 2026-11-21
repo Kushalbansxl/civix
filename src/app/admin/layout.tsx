@@ -1,15 +1,34 @@
 import { Suspense } from "react";
+import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
-import { SiteHeader } from "@/components/layout/site-header";
+import { UserMenu } from "@/components/layout/user-menu";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 
-// Placeholder shell; the full dashboard layout (sidebar, etc.) comes in Phase 4.
+/**
+ * Government dashboard shell: collapsible navy sidebar + top bar.
+ * Not a security boundary — every admin page calls requirePermission().
+ */
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <>
-      <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
-      </main>
-    </>
+    <SidebarProvider>
+      <AdminSidebar />
+      <SidebarInset className="bg-background">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-surface/90 px-4 backdrop-blur">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
+          <span className="text-sm text-muted-foreground">Government dashboard</span>
+          <div className="ml-auto">
+            <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
+              <UserMenu />
+            </Suspense>
+          </div>
+        </header>
+        <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
+          <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

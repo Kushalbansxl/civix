@@ -6,6 +6,14 @@
 
 @theme inline {
   --color-background: var(--background);
+  /* Roadeport brand + domain tokens */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-highlight: var(--highlight);
+  --color-surface: var(--surface);
+  --color-priority-red: var(--priority-red);
+  --color-priority-yellow: var(--priority-yellow);
+  --color-priority-green: var(--priority-green);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
@@ -49,7 +57,16 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
+  --background: oklch(0.985 0.002 250); /* neutral app canvas */
+  /* Brand */
+  --brand: oklch(0.32 0.09 262); /* deep navy */
+  --brand-foreground: oklch(0.985 0 0);
+  --highlight: oklch(0.6 0.11 195); /* teal accent */
+  --surface: oklch(1 0 0); /* cards & panels on the canvas */
+  /* Priority — reserved for RED / YELLOW / GREEN alerts only */
+  --priority-red: oklch(0.58 0.21 27);
+  --priority-yellow: oklch(0.72 0.15 75);
+  --priority-green: oklch(0.58 0.14 150);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -73,18 +90,26 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.32 0.09 262);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Government dashboard sidebar: deep navy */
+  --sidebar: oklch(0.25 0.06 262);
+  --sidebar-foreground: oklch(0.86 0.02 255);
+  --sidebar-primary: oklch(0.72 0.11 195);
+  --sidebar-primary-foreground: oklch(0.2 0.04 262);
+  --sidebar-accent: oklch(0.32 0.07 262);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.6 0.12 250);
 }
 
 .dark {
   --background: oklch(0.145 0 0);
+  --brand: oklch(0.32 0.09 262);
+  --brand-foreground: oklch(0.985 0 0);
+  --highlight: oklch(0.72 0.11 195);
+  --surface: oklch(0.205 0 0);
+  --priority-red: oklch(0.68 0.19 25);
+  --priority-yellow: oklch(0.8 0.14 80);
+  --priority-green: oklch(0.7 0.14 150);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);

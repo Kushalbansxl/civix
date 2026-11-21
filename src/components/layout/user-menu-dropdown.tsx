@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { LayoutDashboard, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { Bell, LayoutDashboard, ListChecks, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -66,6 +66,16 @@ export function UserMenuDropdown({ user }: { user: CurrentUser }) {
           <DropdownMenuItem asChild>
             <Link href="/dashboard">
               <LayoutDashboard aria-hidden /> My dashboard
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/my-reports">
+              <ListChecks aria-hidden /> My reports
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/notifications">
+              <Bell aria-hidden /> Notifications
             </Link>
           </DropdownMenuItem>
           {hasPermission(user.role, "dashboard:access") && (

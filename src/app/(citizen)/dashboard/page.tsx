@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Camera, ListChecks, Map } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/server/auth/session";
@@ -19,22 +20,22 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Hi, {firstName}</h1>
-          <p className="text-muted-foreground">Spotted a damaged road? Report it in under a minute.</p>
-        </div>
-        <Button asChild size="lg">
-          <Link href="/report">
-            <Camera aria-hidden /> Report an issue
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title={`Hi, ${firstName}`}
+        description="Spotted a damaged road? Report it in under a minute."
+        actions={
+          <Button asChild size="lg">
+            <Link href="/report">
+              <Camera aria-hidden /> Report an issue
+            </Link>
+          </Button>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-3">
         {actions.map(({ href, icon: Icon, title, description }) => (
           <Link key={href} href={href} className="group rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-            <Card className="h-full transition-colors group-hover:border-primary/30 group-hover:bg-muted/40">
+            <Card className="h-full bg-surface transition-colors group-hover:border-primary/30 group-hover:bg-muted/40">
               <CardHeader>
                 <span className="mb-2 grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
                   <Icon className="size-4" aria-hidden />
