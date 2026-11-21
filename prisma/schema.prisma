@@ -77,6 +77,7 @@ model User {
   email         String    @unique
   emailVerified Boolean   @default(false)
   image         String?
+  homeCity      String?
   // Never settable from the sign-up form (Better Auth `input: false`).
   // Only an ADMIN can promote a user to OFFICIAL/ADMIN.
   role          Role      @default(CITIZEN)
