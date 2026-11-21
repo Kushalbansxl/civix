@@ -6,25 +6,49 @@ import { z } from "zod";
  * Import `env` instead of reading `process.env` directly so a missing or
  * malformed variable fails loudly instead of causing a confusing runtime bug.
  */
-const serverEnvSchema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
-  DATABASE_URL: z.url(),
-  BETTER_AUTH_SECRET: z
-    .string()
-    .min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
-  BETTER_AUTH_URL: z.url(),
-});
+const serverEnvSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    DATABASE_URL: z.url(),
+    BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
+    BETTER_AUTH_URL: z.url(),
+
+    // Image storage. "local" writes to ./.uploads — fine for development or a
+    // single server with a persistent disk, NOT for serverless hosts like Vercel.
+    STORAGE_DRIVER: z.enum(["local", "cloudinary"]).optional(),
+    CLOUDINARY_CLOUD_NAME: z.string().optional(),
+    CLOUDINARY_API_KEY: z.string().optional(),
+    CLOUDINARY_API_SECRET: z.string().optional(),
+
+    // Sent to OpenStreetMap Nominatim, whose usage policy requires an
+    // identifying User-Agent. Put a contact URL or address in production.
+    GEOCODER_USER_AGENT: z.string().default("Roadeport/0.1 (development)"),
+  })
+  .superRefine((value, ctx) => {
+    // In production the driver must be chosen explicitly, so a deployment can
+    // never silently write uploads to an ephemeral serverless disk.
+    if (!value.STORAGE_DRIVER && value.NODE_ENV === "production") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["STORAGE_DRIVER"],
+        message: 'Set STORAGE_DRIVER explicitly in production ("cloudinary" on Vercel).',
+      });
+    }
+    if (value.STORAGE_DRIVER === "cloudinary") {
+      for (const key of ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"] as const) {
+        if (!value[key]) ctx.addIssue({ code: "custom", path: [key], message: `${key} is required for Cloudinary` });
+      }
+    }
+  });
 
 const parsed = serverEnvSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error(
-    "Invalid environment variables:",
-    z.flattenError(parsed.error).fieldErrors,
-  );
+  console.error("Invalid environment variables:", z.flattenError(parsed.error).fieldErrors);
   throw new Error("Invalid environment variables. See .env.example.");
 }
 
-export const env = parsed.data;
+export const env = {
+  ...parsed.data,
+  STORAGE_DRIVER: parsed.data.STORAGE_DRIVER ?? "local",
+};

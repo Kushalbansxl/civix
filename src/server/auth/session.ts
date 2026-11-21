@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { Role } from "@/generated/prisma/enums";
 import { hasPermission, homePathForRole, type Permission } from "@/lib/auth/permissions";
+import { forbidden, unauthorized } from "@/server/errors";
 import { auth } from "./auth";
 
 /**
@@ -49,5 +50,16 @@ export async function requireUser(): Promise<CurrentUser> {
 export async function requirePermission(permission: Permission): Promise<CurrentUser> {
   const user = await requireUser();
   if (!hasPermission(user.role, permission)) redirect(homePathForRole(user.role));
+  return user;
+}
+
+/**
+ * For route handlers and server actions: throws an AppError (401/403)
+ * instead of redirecting, so callers can return a proper error response.
+ */
+export async function requireApiPermission(permission: Permission): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) throw unauthorized();
+  if (!hasPermission(user.role, permission)) throw forbidden();
   return user;
 }

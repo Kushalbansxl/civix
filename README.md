@@ -5,8 +5,9 @@ potholes and road hazards with photos and an exact location; government
 officials verify, prioritise, assign and resolve them with a transparent,
 auditable timeline.
 
-> Status: **Phase 1 complete** — schema, migrations, seed data, authentication
-> and role-based access. Next: app shell & design system.
+> Status: **Citizens can submit reports.** Schema, auth and role-based access,
+> design system, and issue reporting (photos, GPS/map location, My reports).
+> Next: explore, search and issue detail pages.
 
 ## Stack
 
@@ -48,4 +49,6 @@ development — see [docs/AUTH.md](docs/AUTH.md#demo-accounts-development-only).
 - [Architecture & decisions](docs/ARCHITECTURE.md)
 - [Database design](docs/DATABASE.md)
 - [Authentication & authorization](docs/AUTH.md)
+- [Design system](docs/DESIGN.md)
+- [API reference](docs/API.md)
 - Environment variables: [`.env.example`](.env.example)

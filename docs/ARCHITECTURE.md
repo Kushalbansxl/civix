@@ -49,7 +49,10 @@ applies no matter which entry point calls it.
 | Deletion | Soft delete for issues; `Restrict` on history-bearing FKs | Prevents accidentally destroying evidence or audit trails. |
 | Counters | `upvoteCount`, `commentCount` on `RoadIssue` | "Sort by most upvoted" becomes an index scan. Updated in the same transaction as the vote (vote uniqueness is enforced by the DB). |
 | Images | `StorageProvider` interface, Cloudinary implementation | Only URLs + provider IDs stored in Postgres; provider swappable. |
-| Rate limiting | Better Auth limiter for auth; Postgres-backed limiter for app mutations | No Redis until there is a real need. |
+| Rate limiting | Better Auth limiter for auth; Postgres-backed limiter for app mutations (`src/server/rate-limit.ts`) | No Redis until there is a real need. |
+| Photo uploads | Browser compresses → one `POST /api/uploads` per photo → server checks magic bytes → storage → signed upload token; the report references photos only by token | Each request stays under serverless body limits (4.5 MB on Vercel); every file is validated server-side; nobody can attach arbitrary URLs or another user's upload. Re-encoding in the browser also strips EXIF (GPS, device). |
+| Geocoding | Server-side proxy to OpenStreetMap Nominatim, cached with `"use cache"`, rate-limited per user | Meets Nominatim's usage policy (identifying User-Agent, caching, low volume). Swappable for a paid geocoder in one file. |
+| Server actions vs REST | Report form uses a server action; services are reusable by REST route handlers later | Less boilerplate for first-party forms; business rules live in services either way. |
 | AI | Deferred; tables added in Phase 6 | Adding `AiAnalysis`/`RiskAssessment` is an additive migration; priority history already supports system-suggested rows. |
 
 ## 3. Folder structure
@@ -86,8 +89,8 @@ src/
 
 1. **Foundation** — Next.js 16, Tailwind 4, shadcn/ui, Prisma 7 + Postgres, schema, seed. ✅
 2. **Auth & RBAC** — Better Auth, register/login/logout, session helpers, permission map, proxy, demo users. ✅
-3. **App shell & design system** — brand tokens, layouts, status/priority badges, empty/loading/error states, landing page.
-4. **Report an issue** — storage abstraction + Cloudinary, image validation, GPS + Leaflet picker, create-issue service.
+3. **App shell & design system** — brand tokens, layouts, status/priority badges, empty/loading/error states, landing page. ✅
+4. **Report an issue** — storage abstraction + Cloudinary, image validation, GPS + Leaflet picker, create-issue service, My reports. ✅
 5. **Explore & detail** — server-side search/filter/sort with pagination, issue detail, public timeline.
 6. **Map** — bounding-box API, priority-coloured markers, previews.
 7. **Community** — votes, comments, follows, notifications, rate limiting.
