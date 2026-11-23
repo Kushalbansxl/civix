@@ -1,6 +1,7 @@
 /**
  * Seeds reference data the app needs to run (issue categories,
- * jurisdictions, departments) and, outside production, demo accounts.
+ * jurisdictions, departments) and, outside production, demo accounts and
+ * demo road issues (see seed-demo-issues.ts).
  * Safe to run repeatedly (upserts).
  *
  * Run: npm run db:seed
@@ -11,6 +12,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { hashPassword } from "better-auth/crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { Role } from "../src/generated/prisma/enums";
+import { seedDemoIssues } from "./seed-demo-issues";
 
 const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
@@ -46,6 +48,8 @@ const jurisdictions = [
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? "roadeport-demo-123";
 const demoUsers = [
   { name: "Asha Citizen", email: "citizen@roadeport.dev", role: Role.CITIZEN },
+  { name: "Vikram Citizen", email: "citizen2@roadeport.dev", role: Role.CITIZEN },
+  { name: "Priya Citizen", email: "citizen3@roadeport.dev", role: Role.CITIZEN },
   {
     name: "Rahul Official",
     email: "official.pune@roadeport.dev",
@@ -60,6 +64,7 @@ const demoUsers = [
  * Account holding the hashed password), so these accounts log in normally.
  */
 async function seedDemoUsers() {
+  const ids = new Map<string, string>(); // email -> user id
   for (const { department, ...demo } of demoUsers) {
     const passwordHash = await hashPassword(DEMO_PASSWORD); // fresh salt per user
     const user = await db.user.upsert({
@@ -67,6 +72,7 @@ async function seedDemoUsers() {
       update: { name: demo.name, role: demo.role },
       create: { id: randomUUID(), ...demo, emailVerified: true },
     });
+    ids.set(user.email, user.id);
 
     const credential = await db.account.findFirst({
       where: { userId: user.id, providerId: "credential" },
@@ -98,6 +104,7 @@ async function seedDemoUsers() {
   }
 
   console.log(`Seeded ${demoUsers.length} demo users: ${demoUsers.map((u) => u.email).join(", ")}`);
+  return ids;
 }
 
 async function main() {
@@ -135,9 +142,14 @@ async function main() {
   );
 
   if (process.env.NODE_ENV === "production") {
-    console.log("Skipping demo users in production.");
+    console.log("Skipping demo users and issues in production.");
   } else {
-    await seedDemoUsers();
+    const ids = await seedDemoUsers();
+    await seedDemoIssues(db, {
+      citizenIds: demoUsers.filter((u) => u.role === Role.CITIZEN).map((u) => ids.get(u.email)!),
+      puneOfficialId: ids.get("official.pune@roadeport.dev")!,
+      adminId: ids.get("admin@roadeport.dev")!,
+    });
   }
 }
 
