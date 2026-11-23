@@ -1,7 +1,17 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { IssueImageType, IssueStatus } from "@/generated/prisma/enums";
 import { normalizeCity } from "@/lib/issues/format";
-import { createIssueSchema, type CreateIssueInput } from "@/lib/validations/issue";
+import {
+  DEFAULT_PUBLIC_STATUSES,
+  EXPLORE_PAGE_SIZE,
+  PUBLIC_FILTER_STATUSES,
+  type ExploreQuery,
+} from "@/lib/validations/explore";
+import {
+  createIssueSchema,
+  type CreateIssueInput,
+} from "@/lib/validations/issue";
 import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { badRequest, validationError } from "@/server/errors";
@@ -21,16 +31,23 @@ import { verifyUploadToken } from "@/server/uploads/upload-token";
  *
  * Callers are responsible for checking the reporter may create issues.
  */
-export async function createIssue(reporter: CurrentUser, rawInput: CreateIssueInput) {
+export async function createIssue(
+  reporter: CurrentUser,
+  rawInput: CreateIssueInput,
+) {
   const parsed = createIssueSchema.safeParse(rawInput);
   if (!parsed.success) throw validationError(parsed.error);
   const input = parsed.data;
 
   await enforceRateLimit("issueCreate", reporter.id);
 
-  const uploads = input.imageTokens.map((token) => verifyUploadToken(token, reporter.id));
+  const uploads = input.imageTokens.map((token) =>
+    verifyUploadToken(token, reporter.id),
+  );
   if (uploads.some((upload) => upload === null)) {
-    throw badRequest("One of your photos has expired or is invalid. Remove it and add it again.");
+    throw badRequest(
+      "One of your photos has expired or is invalid. Remove it and add it again.",
+    );
   }
   const images = [...new Map(uploads.map((u) => [u!.publicId, u!])).values()];
 
@@ -75,7 +92,11 @@ export async function createIssue(reporter: CurrentUser, rawInput: CreateIssueIn
         },
         // First entry of the status timeline: "Report submitted".
         updates: {
-          create: { previousStatus: null, newStatus: IssueStatus.PENDING_VERIFICATION, updatedById: reporter.id },
+          create: {
+            previousStatus: null,
+            newStatus: IssueStatus.PENDING_VERIFICATION,
+            updatedById: reporter.id,
+          },
         },
         // Reporters automatically follow their own issue (for notifications).
         followers: { create: { userId: reporter.id } },
@@ -95,30 +116,107 @@ export function listActiveCategories() {
   });
 }
 
+/**
+ * Fields a list card needs (IssueListItem). Shared by every issue list so
+ * they all fetch exactly the same shape, and nothing more.
+ */
+const issueListSelect = {
+  id: true,
+  referenceNumber: true,
+  title: true,
+  status: true,
+  priority: true,
+  address: true,
+  locality: true,
+  city: true,
+  upvoteCount: true,
+  commentCount: true,
+  createdAt: true,
+  category: { select: { name: true, icon: true } },
+  images: {
+    where: { imageType: IssueImageType.REPORT },
+    orderBy: { createdAt: "asc" },
+    take: 1,
+    select: { imageUrl: true },
+  },
+} satisfies Prisma.RoadIssueSelect;
+
+/** Cities with a participating authority, for the Explore city filter. */
+export async function listJurisdictionCities() {
+  const rows = await db.jurisdiction.findMany({ orderBy: { city: "asc" }, select: { city: true } });
+  // Stored lowercase for matching ("pune"); shown capitalised ("Pune").
+  return rows.map(({ city }) => city.charAt(0).toUpperCase() + city.slice(1));
+}
+
 /** The signed-in user's own reports, newest first. */
 export function listIssuesByReporter(reporterId: string) {
   return db.roadIssue.findMany({
     where: { createdById: reporterId, deletedAt: null },
     orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      referenceNumber: true,
-      title: true,
-      status: true,
-      priority: true,
-      address: true,
-      locality: true,
-      city: true,
-      upvoteCount: true,
-      commentCount: true,
-      createdAt: true,
-      category: { select: { name: true, icon: true } },
-      images: {
-        where: { imageType: IssueImageType.REPORT },
-        orderBy: { createdAt: "asc" },
-        take: 1,
-        select: { imageUrl: true },
-      },
-    },
+    select: issueListSelect,
   });
+}
+
+/** How each Explore sort option orders the rows. */
+function exploreOrderBy(
+  sort: ExploreQuery["sort"],
+): Prisma.RoadIssueOrderByWithRelationInput[] {
+  switch (sort) {
+    case "oldest":
+      return [{ createdAt: "asc" }, { id: "asc" }];
+
+    case "most-upvoted":
+      return [{ upvoteCount: "desc" }, { createdAt: "desc" }, { id: "desc" }];
+    default: // "newest"
+      return [{ createdAt: "desc" }, { id: "desc" }];
+  }
+}
+
+/**
+ * Public Explore list: filters, search, sort and one page of results.
+ *
+ * Visibility rules are enforced HERE, not in the UI, because anyone can
+ * edit the URL: soft-deleted issues are never returned, and unverified
+ * (PENDING_VERIFICATION) reports are never public.
+ */
+export async function listPublicIssues(query: ExploreQuery) {
+  const where: Prisma.RoadIssueWhereInput = {
+    deletedAt: null,
+    status:
+      query.status && PUBLIC_FILTER_STATUSES.includes(query.status)
+        ? query.status
+        : { in: DEFAULT_PUBLIC_STATUSES },
+  };
+
+  if (query.category) where.category = { slug: query.category };
+  if (query.city) where.city = { equals: query.city, mode: "insensitive" };
+  if (query.q) {
+    // Case-insensitive "contains" in any of these text fields (SQL: ILIKE '%q%').
+    where.OR = [
+      { title: { contains: query.q, mode: "insensitive" } },
+      { description: { contains: query.q, mode: "insensitive" } },
+      { locality: { contains: query.q, mode: "insensitive" } },
+      { address: { contains: query.q, mode: "insensitive" } },
+      { city: { contains: query.q, mode: "insensitive" } },
+    ];
+  }
+
+  // Two queries, same filters: one page of rows + the total (for "Page 2 of 7").
+  const [issues, total] = await db.$transaction([
+    db.roadIssue.findMany({
+      where,
+      orderBy: exploreOrderBy(query.sort),
+      skip: (query.page - 1) * EXPLORE_PAGE_SIZE,
+      take: EXPLORE_PAGE_SIZE,
+      select: issueListSelect,
+    }),
+    db.roadIssue.count({ where }),
+  ]);
+
+  return {
+    issues,
+    total,
+    page: query.page,
+    pageCount: Math.max(1, Math.ceil(total / EXPLORE_PAGE_SIZE)),
+  };
 }
