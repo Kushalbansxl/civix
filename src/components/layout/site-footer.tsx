@@ -48,8 +48,8 @@ export function SiteFooter() {
       <div className="border-t">
         {/* Business rule 15: never imply an official government filing. */}
         <p className="mx-auto max-w-6xl px-4 py-5 text-xs text-muted-foreground sm:px-6">
-          Roadeport is an independent civic platform. A report submitted here is not an official complaint to a
-          government body unless your local authority has joined Roadeport and is reviewing reports on it.
+          Civix is an independent civic platform. A report submitted here is not an official complaint to a
+          government body unless your local authority has joined Civix and is reviewing reports on it.
         </p>
       </div>
     </footer>

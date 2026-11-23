@@ -6,7 +6,7 @@
 
 @theme inline {
   --color-background: var(--background);
-  /* Roadeport brand + domain tokens */
+  /* Civix brand + domain tokens */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-highlight: var(--highlight);

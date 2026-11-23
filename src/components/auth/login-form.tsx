@@ -87,7 +87,7 @@ export function LoginForm() {
       </Button>
 
       <p className="text-center text-sm text-muted-foreground">
-        New to Roadeport?{" "}
+        New to Civix?{" "}
         <Link
           href={next ? `/register?next=${encodeURIComponent(next)}` : "/register"}
           className="font-medium text-primary underline-offset-4 hover:underline"

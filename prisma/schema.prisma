@@ -1,4 +1,4 @@
-// Roadeport — database schema
+// Civix — database schema
 // Docs: docs/DATABASE.md explains every design decision in this file.
 
 generator client {
@@ -235,7 +235,7 @@ model IssueCategory {
 
 model RoadIssue {
   id              String        @id @default(cuid())
-  // Human-friendly public reference, shown as e.g. "RDP-1042".
+  // Human-friendly public reference, shown as e.g. "CVX-1042".
   referenceNumber Int           @unique @default(autoincrement())
   title           String
   description     String

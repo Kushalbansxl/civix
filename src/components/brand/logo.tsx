@@ -23,7 +23,7 @@ export function Logo({ className, inverted = false, href = "/" }: LogoProps) {
       >
         <MapPinned className="size-4" aria-hidden />
       </span>
-      <span className={cn("text-lg", inverted && "text-white")}>Roadeport</span>
+      <span className={cn("text-lg", inverted && "text-white")}>Civix</span>
     </Link>
   );
 }

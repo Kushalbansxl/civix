@@ -44,8 +44,8 @@ re-render on every client navigation.
 | ADMIN | Seed / another admin | Everything, incl. users, departments, categories, audit log |
 
 ## Demo accounts (development only)
-`npm run db:seed` creates `citizen@roadeport.dev`, `official.pune@roadeport.dev`
-(Pune → Road Department) and `admin@roadeport.dev`. The password is the
+`npm run db:seed` creates `citizen@civix.dev`, `official.pune@civix.dev`
+(Pune → Road Department) and `admin@civix.dev`. The password is the
 `SEED_DEMO_PASSWORD` env var, or the default in `prisma/seed.ts`. Demo users are
 never seeded when `NODE_ENV=production`.
 

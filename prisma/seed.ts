@@ -45,18 +45,18 @@ const jurisdictions = [
 ];
 
 // Local development only. Override the password with SEED_DEMO_PASSWORD.
-const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? "roadeport-demo-123";
+const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? "civix-demo-123";
 const demoUsers = [
-  { name: "Asha Citizen", email: "citizen@roadeport.dev", role: Role.CITIZEN },
-  { name: "Vikram Citizen", email: "citizen2@roadeport.dev", role: Role.CITIZEN },
-  { name: "Priya Citizen", email: "citizen3@roadeport.dev", role: Role.CITIZEN },
+  { name: "Asha Citizen", email: "citizen@civix.dev", role: Role.CITIZEN },
+  { name: "Vikram Citizen", email: "citizen2@civix.dev", role: Role.CITIZEN },
+  { name: "Priya Citizen", email: "citizen3@civix.dev", role: Role.CITIZEN },
   {
     name: "Rahul Official",
-    email: "official.pune@roadeport.dev",
+    email: "official.pune@civix.dev",
     role: Role.OFFICIAL,
     department: { jurisdiction: "Pune Municipal Corporation", name: "Road Department", title: "Junior Engineer" },
   },
-  { name: "Meera Admin", email: "admin@roadeport.dev", role: Role.ADMIN },
+  { name: "Meera Admin", email: "admin@civix.dev", role: Role.ADMIN },
 ];
 
 /**
@@ -147,8 +147,8 @@ async function main() {
     const ids = await seedDemoUsers();
     await seedDemoIssues(db, {
       citizenIds: demoUsers.filter((u) => u.role === Role.CITIZEN).map((u) => ids.get(u.email)!),
-      puneOfficialId: ids.get("official.pune@roadeport.dev")!,
-      adminId: ids.get("admin@roadeport.dev")!,
+      puneOfficialId: ids.get("official.pune@civix.dev")!,
+      adminId: ids.get("admin@civix.dev")!,
     });
   }
 }

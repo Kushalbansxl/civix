@@ -11,7 +11,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
     <html lang="en">
       <body className="grid min-h-svh place-items-center bg-background p-6 font-sans text-foreground">
         <div className="max-w-sm space-y-4 text-center">
-          <h1 className="text-xl font-semibold">Roadeport is having trouble</h1>
+          <h1 className="text-xl font-semibold">Civix is having trouble</h1>
           <p className="text-sm text-muted-foreground">An unexpected error occurred. Please try again.</p>
           <button
             onClick={() => retry()}

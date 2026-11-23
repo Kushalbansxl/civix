@@ -28,7 +28,7 @@ const payloadSchema = z.object({
 export type UploadTokenPayload = z.infer<typeof payloadSchema>;
 
 // Derived key, so this signature can never be confused with an auth cookie signature.
-const signingKey = createHmac("sha256", env.BETTER_AUTH_SECRET).update("roadeport:upload-token:v1").digest();
+const signingKey = createHmac("sha256", env.BETTER_AUTH_SECRET).update("civix:upload-token:v1").digest();
 
 const sign = (data: string) => createHmac("sha256", signingKey).update(data).digest("base64url");
 

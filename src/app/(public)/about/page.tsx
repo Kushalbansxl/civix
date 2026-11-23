@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/shared/page-header";
 import { FaqItem } from "@/components/about/faq-item";
 
-// Tab title becomes "About · Roadeport" via the title template in src/app/layout.tsx
+// Tab title becomes "About · Civix" via the title template in src/app/layout.tsx
 export const metadata: Metadata = { title: "About" };
 
 export default function AboutPage() {
@@ -14,11 +14,11 @@ export default function AboutPage() {
       />
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Why Roadeport exists</h2>
+        <h2 className="text-xl font-semibold">Why Civix exists</h2>
 
         <p>
           Potholes and broken roads are everywhere, but reporting them is hard
-          and you rarely find out if anything was done. Roadeport gives everyone
+          and you rarely find out if anything was done. Civix gives everyone
           one place to report a problem with a photo and its exact location, and
           to see it through to repair.
         </p>

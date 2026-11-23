@@ -45,13 +45,13 @@ export function AdminSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild tooltip="Roadeport">
+            <SidebarMenuButton size="lg" asChild tooltip="Civix">
               <Link href="/admin">
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 text-white ring-1 ring-white/15">
                   <MapPinned className="size-4" aria-hidden />
                 </span>
                 <span className="grid leading-tight">
-                  <span className="font-semibold text-white">Roadeport</span>
+                  <span className="font-semibold text-white">Civix</span>
                   <span className="text-xs text-sidebar-foreground/65">Government dashboard</span>
                 </span>
               </Link>

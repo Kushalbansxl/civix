@@ -393,7 +393,7 @@ export function ReportForm({ categories }: { categories: CategoryOption[] }) {
         <p className="text-xs text-muted-foreground sm:max-w-md">
           Your report, photos and pin will be public. Your name is shown, never
           your email. This is not an official government complaint unless your
-          local authority reviews reports on Roadeport.
+          local authority reviews reports on Civix.
         </p>
         <Button
           type="submit"

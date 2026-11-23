@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "My reports" };
 export default async function MyReportsPage({ searchParams }: PageProps<"/my-reports">) {
   const user = await requireUser();
   const [{ submitted }, issues] = await Promise.all([searchParams, listIssuesByReporter(user.id)]);
-  const submittedRef = typeof submitted === "string" && /^RDP-\d+$/.test(submitted) ? submitted : null;
+  const submittedRef = typeof submitted === "string" && /^CVX-\d+$/.test(submitted) ? submitted : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

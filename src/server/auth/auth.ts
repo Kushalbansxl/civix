@@ -11,7 +11,7 @@ import { env } from "@/server/env";
 const ONE_DAY = 60 * 60 * 24;
 
 export const auth = betterAuth({
-  appName: "Roadeport",
+  appName: "Civix",
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
   database: prismaAdapter(db, { provider: "postgresql" }),

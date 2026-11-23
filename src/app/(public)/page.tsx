@@ -62,7 +62,7 @@ export default function HomePage() {
               Report road damage. Track it until it&apos;s fixed.
             </h1>
             <p className="max-w-xl text-lg text-muted-foreground text-pretty">
-              Roadeport lets you report potholes and road hazards with photos and an exact location, see
+              Civix lets you report potholes and road hazards with photos and an exact location, see
               what others have reported nearby, and follow each repair from first report to resolution.
             </p>
             <div className="flex flex-wrap gap-3">

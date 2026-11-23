@@ -1,8 +1,8 @@
-# Roadeport — Architecture
+# Civix — Architecture
 
 ## 1. Product in one paragraph
 
-Roadeport is a location-first civic platform. **Citizens** report road damage
+Civix is a location-first civic platform. **Citizens** report road damage
 (photos + exact map pin), discover and upvote issues near them, comment, follow,
 and track each report through a transparent, append-only status timeline.
 **Government officials** work a queue scoped to their jurisdiction: verify or

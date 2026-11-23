@@ -22,7 +22,7 @@ const serverEnvSchema = z
 
     // Sent to OpenStreetMap Nominatim, whose usage policy requires an
     // identifying User-Agent. Put a contact URL or address in production.
-    GEOCODER_USER_AGENT: z.string().default("Roadeport/0.1 (development)"),
+    GEOCODER_USER_AGENT: z.string().default("Civix/0.1 (development)"),
   })
   .superRefine((value, ctx) => {
     // In production the driver must be chosen explicitly, so a deployment can

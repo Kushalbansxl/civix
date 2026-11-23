@@ -24,7 +24,7 @@ export const cloudinaryStorageProvider: StorageProvider = {
     const result = await new Promise<UploadApiResponse>((resolve, reject) => {
       const stream = client().uploader.upload_stream(
         {
-          folder: `roadeport/${folder}`,
+          folder: `civix/${folder}`,
           resource_type: "image",
           allowed_formats: ["jpg", "png", "webp"], // Cloudinary re-checks the format too
           // Incoming transformation: store a size-bounded copy. (EXIF such as GPS is

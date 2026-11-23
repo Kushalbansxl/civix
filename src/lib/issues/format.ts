@@ -1,6 +1,6 @@
-/** Public, human-friendly issue reference, e.g. 42 → "RDP-00042". */
+/** Public, human-friendly issue reference, e.g. 42 → "CVX-00042". */
 export function formatReference(referenceNumber: number): string {
-  return `RDP-${String(referenceNumber).padStart(5, "0")}`;
+  return `CVX-${String(referenceNumber).padStart(5, "0")}`;
 }
 
 /** Lower-cased, trimmed, single-spaced — how cities are compared for jurisdiction matching. */
