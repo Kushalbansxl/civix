@@ -2,15 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Compass, SearchX } from "lucide-react";
+import { Compass, FileQuestion, SearchX } from "lucide-react";
 import { ExploreFilters } from "@/components/issues/explore-filters";
 import { IssueListItem } from "@/components/issues/issue-list-item";
+import { ExplorePagination } from "@/components/issues/explore-pagination";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { exploreQuerySchema, type ExploreQuery } from "@/lib/validations/explore";
-import { listActiveCategories, listJurisdictionCities, listPublicIssues } from "@/server/services/issues";
+import { exploreHref } from "@/lib/issues/explore-url";
+import {
+  exploreQuerySchema,
+  type ExploreQuery,
+} from "@/lib/validations/explore";
+import {
+  listActiveCategories,
+  listJurisdictionCities,
+  listPublicIssues,
+} from "@/server/services/issues";
+
 
 export const metadata: Metadata = { title: "Explore reports" };
 
@@ -34,13 +44,17 @@ export default function IssuesPage({ searchParams }: PageProps<"/issues">) {
   );
 }
 
-async function ExploreContent({ searchParams }: { searchParams: PageProps<"/issues">["searchParams"] }) {
+async function ExploreContent({
+  searchParams,
+}: {
+  searchParams: PageProps<"/issues">["searchParams"];
+}) {
   // Reports change constantly, so always read them live, at request time
   // (otherwise Next.js may try to render this ahead of time, e.g. on prefetch).
   await connection();
   // The URL is user input: validate it (bad values fall back to defaults).
   const query = exploreQuerySchema.parse(await searchParams);
-  const [{ issues, total }, categories, cities] = await Promise.all([
+  const [{ issues, total, pageCount }, categories, cities] = await Promise.all([
     listPublicIssues(query),
     listActiveCategories(),
     listJurisdictionCities(),
@@ -50,8 +64,18 @@ async function ExploreContent({ searchParams }: { searchParams: PageProps<"/issu
     <div className="space-y-6">
       {/* key: a new URL remounts the form, so its fields always show the URL's
           values (e.g. after "Clear filters" or the browser's back button). */}
-      <ExploreFilters key={JSON.stringify(query)} query={query} categories={categories} cities={cities} />
-      <ExploreResults query={query} issues={issues} total={total} />
+      <ExploreFilters
+        key={JSON.stringify(query)}
+        query={query}
+        categories={categories}
+        cities={cities}
+      />
+      <ExploreResults
+        query={query}
+        issues={issues}
+        total={total}
+        pageCount={pageCount}
+      />
     </div>
   );
 }
@@ -60,12 +84,35 @@ type ExploreResultsProps = {
   query: ExploreQuery;
   issues: Awaited<ReturnType<typeof listPublicIssues>>["issues"];
   total: number;
+  pageCount: number;
 };
 
-function ExploreResults({ query, issues, total }: ExploreResultsProps) {
-  const hasFilters = Boolean(query.q || query.status || query.category || query.city);
+function ExploreResults({
+  query,
+  issues,
+  total,
+  pageCount,
+}: ExploreResultsProps) {
+  const hasFilters = Boolean(
+    query.q || query.status || query.category || query.city,
+  );
 
   if (issues.length === 0) {
+    if (query.page > 1) {
+      return (
+        <EmptyState
+          icon={FileQuestion}
+          title="This page doesn't exist"
+          description="There aren't that many pages of reports. Go back to the first page."
+          action={
+            <Button asChild variant="outline">
+              <Link href={exploreHref(query, 1)}>Back</Link>
+            </Button>
+          }
+        />
+      );
+    }
+
     return hasFilters ? (
       <EmptyState
         icon={SearchX}
@@ -98,6 +145,11 @@ function ExploreResults({ query, issues, total }: ExploreResultsProps) {
           </li>
         ))}
       </ul>
+      <ExplorePagination
+        query={query}
+        page={query.page}
+        pageCount={pageCount}
+      />
     </section>
   );
 }
