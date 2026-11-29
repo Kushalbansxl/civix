@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { IssueImageType, IssueStatus } from "@/generated/prisma/enums";
+import { hasPermission } from "@/lib/auth/permissions";
 import { normalizeCity } from "@/lib/issues/format";
 import {
   DEFAULT_PUBLIC_STATUSES,
@@ -220,3 +221,96 @@ export async function listPublicIssues(query: ExploreQuery) {
     pageCount: Math.max(1, Math.ceil(total / EXPLORE_PAGE_SIZE)),
   };
 }
+
+/**
+ * Everything the issue detail page shows. Deliberately NO reporter or
+ * official names/emails (Decision C): the timeline only knows each
+ * updater's role. `createdById` is fetched for the access check only and
+ * removed before the data leaves this service.
+ */
+const issueDetailSelect = {
+  id: true,
+  referenceNumber: true,
+  title: true,
+  description: true,
+  remarks: true,
+  status: true,
+  priority: true,
+  rejectionReason: true,
+  latitude: true,
+  longitude: true,
+  address: true,
+  landmark: true,
+  locality: true,
+  city: true,
+  upvoteCount: true,
+  commentCount: true,
+  createdAt: true,
+  resolvedAt: true,
+  createdById: true,
+  category: { select: { name: true, icon: true } },
+  jurisdiction: { select: { id: true, name: true } },
+  assignedDepartment: { select: { name: true } },
+  images: {
+    where: { imageType: IssueImageType.REPORT },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, imageUrl: true, width: true, height: true },
+  },
+  updates: {
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      previousStatus: true,
+      newStatus: true,
+      remarks: true,
+      rejectionReason: true,
+      createdAt: true,
+      updatedBy: { select: { role: true } },
+    },
+  },
+} satisfies Prisma.RoadIssueSelect;
+
+/**
+ * Who may open an issue's detail page (Decisions A + D):
+ *  - public statuses (incl. REJECTED): everyone, signed in or not
+ *  - PENDING_VERIFICATION: only the reporter, admins, and officials of the
+ *    issue's jurisdiction. Everyone else gets "not found", exactly as if
+ *    the issue didn't exist, so its existence is never revealed.
+ */
+async function canViewIssue(
+  issue: { status: IssueStatus; createdById: string; jurisdiction: { id: string } | null },
+  viewer: CurrentUser | null,
+): Promise<boolean> {
+  if (PUBLIC_FILTER_STATUSES.includes(issue.status)) return true;
+  if (!viewer) return false;
+  if (issue.createdById === viewer.id) return true;
+  if (hasPermission(viewer.role, "issue:review-any-jurisdiction")) return true;
+
+  if (hasPermission(viewer.role, "issue:review") && issue.jurisdiction) {
+    // Row-level rule: the official must belong to a department of THIS jurisdiction.
+    const membership = await db.departmentMember.findFirst({
+      where: { userId: viewer.id, department: { jurisdictionId: issue.jurisdiction.id } },
+      select: { id: true },
+    });
+    return membership !== null;
+  }
+  return false;
+}
+
+/**
+ * One issue for its detail page, or null when it doesn't exist, is
+ * soft-deleted, or `viewer` may not see it. Callers show "not found" for
+ * null and never need to know which of those it was.
+ */
+export async function getIssueForViewer(id: string, viewer: CurrentUser | null) {
+  const issue = await db.roadIssue.findFirst({
+    where: { id, deletedAt: null },
+    select: issueDetailSelect,
+  });
+  if (!issue || !(await canViewIssue(issue, viewer))) return null;
+
+  const { createdById, ...publicIssue } = issue;
+  return { issue: publicIssue, isReporter: viewer?.id === createdById };
+}
+
+export type IssueDetail = NonNullable<Awaited<ReturnType<typeof getIssueForViewer>>>["issue"];

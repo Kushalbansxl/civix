@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ChevronUp, ImageOff, MapPin, MessageSquare } from "lucide-react";
 import type { IssueStatus, Priority } from "@/generated/prisma/enums";
 import {
@@ -30,7 +31,7 @@ export function IssueListItem({ issue }: { issue: IssueListItemData }) {
   const cover = issue.images[0]?.imageUrl;
 
   return (
-    <article className="flex gap-4 rounded-xl border bg-surface p-3 sm:p-4">
+    <article className="flex relative gap-4 rounded-xl border bg-surface p-3 sm:p-4 transition-colors hover:bg-muted/50 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
       <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:size-24">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element -- user-uploaded content from our storage provider
@@ -53,7 +54,14 @@ export function IssueListItem({ issue }: { issue: IssueListItemData }) {
           <StatusBadge status={issue.status} size="sm" />
           <PriorityBadge priority={issue.priority} size="sm" />
         </div>
-        <h3 className="line-clamp-2 leading-snug font-medium">{issue.title}</h3>
+        <h3 className="line-clamp-2 leading-snug font-medium">
+          <Link
+            href={`/issues/${issue.id}`}
+            className="after:absolute after:inset-0"
+          >
+            {issue.title}
+          </Link>
+        </h3>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="font-mono">
             {formatReference(issue.referenceNumber)}

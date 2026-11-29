@@ -9,7 +9,7 @@ import {
   RotateCcw,
   type LucideIcon,
 } from "lucide-react";
-import type { IssueStatus, Priority } from "@/generated/prisma/enums";
+import type { IssueStatus, Priority, RejectionReason } from "@/generated/prisma/enums";
 
 /**
  * Single source of truth for how statuses and priorities look and read.
@@ -130,3 +130,13 @@ export const UNASSESSED_PRIORITY = {
 };
 
 export const PRIORITY_ORDER: Priority[] = ["RED", "YELLOW", "GREEN"];
+
+/** Why an official rejected a report, in plain words. */
+export const REJECTION_REASON_LABELS: Record<RejectionReason, string> = {
+  DUPLICATE: "Duplicate of an existing report",
+  INVALID: "Not a valid road problem",
+  MISLEADING: "Misleading or inaccurate",
+  INAPPROPRIATE: "Inappropriate content",
+  OUT_OF_JURISDICTION: "Outside this authority's area",
+  OTHER: "Other reason",
+};
