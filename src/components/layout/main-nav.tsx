@@ -5,12 +5,20 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { isActivePath, MAIN_NAV } from "./nav-config";
 
+/** Highlights the current section. Reads the URL, so render it inside <Suspense>. */
 export function MainNav() {
-  const pathname = usePathname();
+  return <MainNavLinks pathname={usePathname()} />;
+}
+
+/**
+ * The links themselves. With `pathname` null (the Suspense fallback, before
+ * the URL is known) nothing is highlighted yet, but every link already works.
+ */
+export function MainNavLinks({ pathname }: { pathname: string | null }) {
   return (
     <nav aria-label="Main" className="hidden items-center gap-1 text-sm md:flex">
       {MAIN_NAV.map((item) => {
-        const active = isActivePath(pathname, item.href);
+        const active = pathname !== null && isActivePath(pathname, item.href);
         return (
           <Link
             key={item.href}

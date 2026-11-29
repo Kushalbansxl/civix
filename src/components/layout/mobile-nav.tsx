@@ -17,6 +17,16 @@ import {
 import { cn } from "@/lib/utils";
 import { isActivePath, MAIN_NAV } from "./nav-config";
 
+/** Placeholder shown until the URL is known (the Suspense fallback). */
+export function MobileNavFallback() {
+  return (
+    <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu" disabled>
+      <Menu aria-hidden />
+    </Button>
+  );
+}
+
+/** Reads the URL (to highlight the current page), so render it inside <Suspense>. */
 export function MobileNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
