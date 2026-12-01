@@ -11,6 +11,7 @@ export const RATE_LIMITS = {
   geocode: { limit: 60, windowMs: 60 * 1000 }, // 60 lookups / minute
   imageDelete: { limit: 60, windowMs: 60 * 60 * 1000 }, // 60 deletes / hour
   vote: { limit: 120, windowMs: 60 * 60 * 1000 }, // 120 vote changes / hour
+  follow: { limit: 120, windowMs: 60 * 60 * 1000 }, // 120 follow changes / hour
 } satisfies Record<string, RateLimitRule>;
 
 /**

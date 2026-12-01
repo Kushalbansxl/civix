@@ -31,15 +31,21 @@ import { getCurrentUser } from "@/server/auth/session";
 import { getIssueForViewer, type IssueDetail } from "@/server/services/issues";
 import { getVoteState } from "@/server/services/votes";
 import { IssueTimeline } from "@/components/issues/issue-timeline";
+import { isFollowing } from "@/server/services/follows";
+import { FollowButton } from "@/components/issues/follow-button";
 
 /**
  * Both generateMetadata (the tab title) and the page need the issue. React's
  * `cache` runs this once per request and shares the result, so the database
  * is queried once, and BOTH go through the same visibility rules.
  */
-const loadIssue = cache(async (id: string) => getIssueForViewer(id, await getCurrentUser()));
+const loadIssue = cache(async (id: string) =>
+  getIssueForViewer(id, await getCurrentUser()),
+);
 
-export async function generateMetadata({ params }: PageProps<"/issues/[id]">): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps<"/issues/[id]">): Promise<Metadata> {
   const result = await loadIssue((await params).id);
   // Same answer as the page: never reveal a title the viewer may not see.
   if (!result) return { title: "Report not found" };
@@ -85,7 +91,10 @@ async function IssueContent({
   const { issue, isReporter } = result;
   // Both are cached/cheap: getCurrentUser() already ran inside loadIssue().
   const viewer = await getCurrentUser();
-  const voteState = await getVoteState(issue.id, viewer?.id ?? null);
+  const [voteState, followState] = await Promise.all([
+    getVoteState(issue.id, viewer?.id ?? null),
+    isFollowing(issue.id, viewer?.id ?? null),
+  ]);
 
   return (
     <article className="space-y-6">
@@ -100,12 +109,21 @@ async function IssueContent({
         <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
           {issue.title}
         </h1>
-        <UpvoteButton
-          issueId={issue.id}
-          status={issue.status}
-          initialState={voteState}
-          signedIn={viewer !== null}
-        />
+
+        <div className="flex flex-wrap items-start gap-2">
+          <UpvoteButton
+            issueId={issue.id}
+            status={issue.status}
+            initialState={voteState}
+            signedIn={viewer !== null}
+          />
+
+          <FollowButton
+            issueId={issue.id}
+            initialFollowing={followState}
+            signedIn={viewer !== null}
+          />
+        </div>
       </header>
 
       <StatusNotice issue={issue} isReporter={isReporter} />
