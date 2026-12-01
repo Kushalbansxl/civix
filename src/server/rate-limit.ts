@@ -9,7 +9,8 @@ export const RATE_LIMITS = {
   imageUpload: { limit: 40, windowMs: 60 * 60 * 1000 }, // 40 images / hour
   issueCreate: { limit: 10, windowMs: 60 * 60 * 1000 }, // 10 reports / hour
   geocode: { limit: 60, windowMs: 60 * 1000 }, // 60 lookups / minute
-  imageDelete: {limit: 60, windowMs: 60 * 60 * 1000}
+  imageDelete: { limit: 60, windowMs: 60 * 60 * 1000 }, // 60 deletes / hour
+  vote: { limit: 120, windowMs: 60 * 60 * 1000 }, // 120 vote changes / hour
 } satisfies Record<string, RateLimitRule>;
 
 /**

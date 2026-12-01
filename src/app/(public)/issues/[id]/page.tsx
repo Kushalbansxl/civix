@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   Building2,
   CalendarDays,
-  ChevronUp,
   Clock,
   ExternalLink,
   MapPin,
@@ -18,6 +17,7 @@ import { CategoryBadge } from "@/components/issues/category-badge";
 import { IssuePhotos } from "@/components/issues/issue-photos";
 import { PriorityBadge } from "@/components/issues/priority-badge";
 import { StatusBadge } from "@/components/issues/status-badge";
+import { UpvoteButton } from "@/components/issues/upvote-button";
 import { IssueLocationMap } from "@/components/map/issue-location-map";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +29,7 @@ import {
 } from "@/lib/issues/format";
 import { getCurrentUser } from "@/server/auth/session";
 import { getIssueForViewer, type IssueDetail } from "@/server/services/issues";
+import { getVoteState } from "@/server/services/votes";
 import { IssueTimeline } from "@/components/issues/issue-timeline";
 
 /**
@@ -82,6 +83,9 @@ async function IssueContent({
   if (!result) notFound();
 
   const { issue, isReporter } = result;
+  // Both are cached/cheap: getCurrentUser() already ran inside loadIssue().
+  const viewer = await getCurrentUser();
+  const voteState = await getVoteState(issue.id, viewer?.id ?? null);
 
   return (
     <article className="space-y-6">
@@ -96,6 +100,12 @@ async function IssueContent({
         <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
           {issue.title}
         </h1>
+        <UpvoteButton
+          issueId={issue.id}
+          status={issue.status}
+          initialState={voteState}
+          signedIn={viewer !== null}
+        />
       </header>
 
       <StatusNotice issue={issue} isReporter={isReporter} />
@@ -169,17 +179,10 @@ async function IssueContent({
               )}
             </Detail>
             <Detail label="Community">
-              <span className="inline-flex items-center gap-3">
-                <span className="inline-flex items-center gap-0.5">
-                  <ChevronUp className="size-4" aria-hidden />{" "}
-                  {issue.upvoteCount}{" "}
-                  {issue.upvoteCount === 1 ? "upvote" : "upvotes"}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <MessageSquare className="size-3.5" aria-hidden />{" "}
-                  {issue.commentCount}{" "}
-                  {issue.commentCount === 1 ? "comment" : "comments"}
-                </span>
+              <span className="inline-flex items-center gap-1">
+                <MessageSquare className="size-3.5" aria-hidden />{" "}
+                {issue.commentCount}{" "}
+                {issue.commentCount === 1 ? "comment" : "comments"}
               </span>
             </Detail>
           </dl>
