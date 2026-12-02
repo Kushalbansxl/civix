@@ -1,11 +1,13 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/server/action";
 import { requireApiPermission } from "@/server/auth/session";
 import { badRequest } from "@/server/errors";
 import { setVote, type VoteState } from "@/server/services/votes";
+import { createComment, type PublicComment } from "@/server/services/comments";
 import { setFollow } from "@/server/services/follows";
 
 const setVoteSchema = z.object({
@@ -45,5 +47,31 @@ export async function setFollowAction(
     if (!parsed.success) throw badRequest("Invalid request.");
 
     return setFollow(user, parsed.data.issueId, parsed.data.following);
+  });
+}
+
+const addCommentSchema = z.object({
+  issueId: z.string().min(1).max(50),
+  // Only "is it a string of sane size?" here; the comment rules
+  // (trim, 2–1000 chars, has letters) live in the service.
+  content: z.string().max(5000),
+});
+
+/** Comment form → adds the signed-in user's comment to one issue. */
+export async function addCommentAction(
+  issueId: string,
+  content: string,
+): Promise<ActionResult<PublicComment>> {
+  return runAction(async () => {
+    const user = await requireApiPermission("issue:engage");
+
+    const parsed = addCommentSchema.safeParse({ issueId, content });
+    if (!parsed.success) throw badRequest("Invalid request.");
+
+    const comment = await createComment(user, parsed.data.issueId, parsed.data.content);
+    // Re-render the page on the server, so the new comment and the updated
+    // comment count come from the database, the single source of truth.
+    refresh();
+    return comment;
   });
 }

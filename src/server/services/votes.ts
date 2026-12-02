@@ -24,7 +24,7 @@ const UNIQUE_VIOLATION = "P2002";
  *    create two
  *  - the vote row and upvoteCount change together, in one transaction,
  *    and the counter uses atomic increment/decrement
- *  - only issues in VOTABLE_STATUSES (Decision G); others are locked
+ *  - only active issues (ACTIVE_STATUSES, Decision G); others are locked
  *  - rate-limited per user
  *
  * Callers must check the user may engage ("issue:engage").

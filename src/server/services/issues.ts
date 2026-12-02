@@ -284,17 +284,27 @@ async function canViewIssue(
   if (PUBLIC_FILTER_STATUSES.includes(issue.status)) return true;
   if (!viewer) return false;
   if (issue.createdById === viewer.id) return true;
-  if (hasPermission(viewer.role, "issue:review-any-jurisdiction")) return true;
+  return canReviewIssue(issue, viewer);
+}
 
-  if (hasPermission(viewer.role, "issue:review") && issue.jurisdiction) {
-    // Row-level rule: the official must belong to a department of THIS jurisdiction.
-    const membership = await db.departmentMember.findFirst({
-      where: { userId: viewer.id, department: { jurisdictionId: issue.jurisdiction.id } },
-      select: { id: true },
-    });
-    return membership !== null;
-  }
-  return false;
+/**
+ * Whether `viewer` reviews issues in this issue's area: admins everywhere,
+ * officials only in their own jurisdiction. Used for access to pending
+ * reports and to mark official comments.
+ */
+export async function canReviewIssue(
+  issue: { jurisdiction: { id: string } | null },
+  viewer: CurrentUser,
+): Promise<boolean> {
+  if (hasPermission(viewer.role, "issue:review-any-jurisdiction")) return true;
+  if (!hasPermission(viewer.role, "issue:review") || !issue.jurisdiction) return false;
+
+  // Row-level rule: the official must belong to a department of THIS jurisdiction.
+  const membership = await db.departmentMember.findFirst({
+    where: { userId: viewer.id, department: { jurisdictionId: issue.jurisdiction.id } },
+    select: { id: true },
+  });
+  return membership !== null;
 }
 
 /**

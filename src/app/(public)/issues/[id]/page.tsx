@@ -33,6 +33,10 @@ import { getVoteState } from "@/server/services/votes";
 import { IssueTimeline } from "@/components/issues/issue-timeline";
 import { isFollowing } from "@/server/services/follows";
 import { FollowButton } from "@/components/issues/follow-button";
+import { listComments } from "@/server/services/comments";
+import { CommentForm } from "@/components/issues/comment-form";
+import { CommentList } from "@/components/issues/comment-list";
+import { isCommentable } from "@/lib/issues/engagement";
 
 /**
  * Both generateMetadata (the tab title) and the page need the issue. React's
@@ -91,9 +95,10 @@ async function IssueContent({
   const { issue, isReporter } = result;
   // Both are cached/cheap: getCurrentUser() already ran inside loadIssue().
   const viewer = await getCurrentUser();
-  const [voteState, followState] = await Promise.all([
+  const [voteState, followState, comments] = await Promise.all([
     getVoteState(issue.id, viewer?.id ?? null),
     isFollowing(issue.id, viewer?.id ?? null),
+    listComments(issue.id, viewer?.id ?? null),
   ]);
 
   return (
@@ -148,6 +153,18 @@ async function IssueContent({
 
           <Section title="Status timeline">
             <IssueTimeline updates={issue.updates} />
+          </Section>
+
+          <Section title="Comments">
+            <CommentList
+              comments={comments}
+              officialLabel={`Official · ${issue.city}`}
+            />
+            <CommentForm
+              issueId={issue.id}
+              signedIn={viewer !== null}
+              open={isCommentable(issue.status)}
+            />
           </Section>
         </div>
 
