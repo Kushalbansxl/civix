@@ -13,6 +13,8 @@ export const RATE_LIMITS = {
   vote: { limit: 120, windowMs: 60 * 60 * 1000 }, // 120 vote changes / hour
   follow: { limit: 120, windowMs: 60 * 60 * 1000 }, // 120 follow changes / hour
   comment: { limit: 20, windowMs: 60 * 60 * 1000 }, // 20 comments / hour
+  commentDelete: { limit: 30, windowMs: 60 * 60 * 1000 }, // 30 deletions / hour
+  flag: { limit: 20, windowMs: 60 * 60 * 1000 }, // 20 flags / hour
 } satisfies Record<string, RateLimitRule>;
 
 /**

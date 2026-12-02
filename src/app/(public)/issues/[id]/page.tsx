@@ -159,6 +159,7 @@ async function IssueContent({
             <CommentList
               comments={comments}
               officialLabel={`Official · ${issue.city}`}
+              signedIn={viewer !== null}
             />
             <CommentForm
               issueId={issue.id}

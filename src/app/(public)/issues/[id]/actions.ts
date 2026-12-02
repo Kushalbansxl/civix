@@ -2,12 +2,19 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { flagReasonSchema } from "@/lib/validations/comment";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/server/action";
 import { requireApiPermission } from "@/server/auth/session";
 import { badRequest } from "@/server/errors";
 import { setVote, type VoteState } from "@/server/services/votes";
-import { createComment, type PublicComment } from "@/server/services/comments";
+import {
+  createComment,
+  deleteOwnComment,
+  flagComment,
+  restoreOwnComment,
+  type PublicComment,
+} from "@/server/services/comments";
 import { setFollow } from "@/server/services/follows";
 
 const setVoteSchema = z.object({
@@ -73,5 +80,51 @@ export async function addCommentAction(
     // comment count come from the database, the single source of truth.
     refresh();
     return comment;
+  });
+}
+
+const commentIdSchema = z.string().min(1).max(50);
+
+/**
+ * Delete button → soft-deletes the user's own comment. No refresh() here:
+ * the comment shows "Deleted · Undo" for 5 seconds, then the page refreshes.
+ */
+export async function deleteCommentAction(commentId: string): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const user = await requireApiPermission("issue:engage");
+    const parsed = commentIdSchema.safeParse(commentId);
+    if (!parsed.success) throw badRequest("Invalid request.");
+
+    await deleteOwnComment(user, parsed.data);
+    return null;
+  });
+}
+
+/** Undo button → restores a comment the user deleted moments ago. */
+export async function restoreCommentAction(commentId: string): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const user = await requireApiPermission("issue:engage");
+    const parsed = commentIdSchema.safeParse(commentId);
+    if (!parsed.success) throw badRequest("Invalid request.");
+
+    await restoreOwnComment(user, parsed.data);
+    return null;
+  });
+}
+
+const flagCommentSchema = z.object({
+  commentId: commentIdSchema,
+  reason: flagReasonSchema,
+});
+
+/** Flag button → reports someone else's comment to the admins. */
+export async function flagCommentAction(commentId: string, reason: string): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const user = await requireApiPermission("issue:engage");
+    const parsed = flagCommentSchema.safeParse({ commentId, reason });
+    if (!parsed.success) throw badRequest("Invalid request.");
+
+    await flagComment(user, parsed.data.commentId, parsed.data.reason);
+    return null;
   });
 }

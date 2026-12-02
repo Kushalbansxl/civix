@@ -476,6 +476,8 @@ model ContentFlag {
   createdAt    DateTime   @default(now())
 
   @@index([status, createdAt])
+    // One flag per user per comment, enforced by the database (like votes).
+  @@unique([reporterId, commentId])
   @@map("content_flags")
 }
 
