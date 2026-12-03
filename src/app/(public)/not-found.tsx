@@ -6,5 +6,9 @@ import { NotFoundState } from "@/components/shared/not-found-state";
  * is only the body; using the root not-found page here showed them twice.
  */
 export default function PublicNotFound() {
-  return <NotFoundState />;
+  return (
+    <main className="flex flex-1 flex-col">
+      <NotFoundState />
+    </main>
+  );
 }

@@ -8,7 +8,9 @@ import { NotFoundState } from "@/components/shared/not-found-state";
 export default function NotFound() {
   return (
     <SiteShell>
-      <NotFoundState />
+      <main className="flex flex-1 flex-col">
+        <NotFoundState />
+      </main>
     </SiteShell>
   );
 }
