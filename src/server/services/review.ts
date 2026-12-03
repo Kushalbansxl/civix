@@ -1,0 +1,173 @@
+import "server-only";
+import { IssueStatus, Priority, RejectionReason } from "@/generated/prisma/enums";
+import { canTransition } from "@/lib/issues/workflow";
+import { changeStatusSchema, type ChangeStatusInput } from "@/lib/validations/review";
+import type { CurrentUser } from "@/server/auth/session";
+import { db } from "@/server/db";
+import { badRequest, conflict, notFound, validationError } from "@/server/errors";
+import { canReviewIssue, getIssueForViewer } from "@/server/services/issues";
+
+const STALE_MESSAGE = "This report changed since you opened it. Reload the page to see the latest status.";
+
+/**
+ * An official (or admin) moves a report to a new status.
+ *
+ * Rules, enforced here whatever the entry point:
+ *  - only reviewers responsible for the report's area (canReviewIssue)
+ *  - only moves allowed by the workflow (Decision P, workflow.ts)
+ *  - REJECTED needs a rejection reason (project brief)
+ *  - VERIFIED needs a priority (Decision Q)
+ *  - UNDER_PROCESS needs a department of the same jurisdiction (Decision R)
+ *  - if the report changed since the official loaded it → refused (Decision S)
+ *  - everything is written in ONE transaction: the status, a timeline entry
+ *    (IssueUpdate), priority/assignment history when they change, and an
+ *    audit-log entry. History rows are only ever added, never edited.
+ *
+ * Callers must check the user has "issue:review".
+ */
+export async function changeIssueStatus(reviewer: CurrentUser, rawInput: ChangeStatusInput) {
+  const parsed = changeStatusSchema.safeParse(rawInput);
+  if (!parsed.success) throw validationError(parsed.error);
+  const input = parsed.data;
+
+  const issue = await db.roadIssue.findFirst({
+    where: { id: input.issueId, deletedAt: null },
+    select: {
+      id: true,
+      status: true,
+      priority: true,
+      assignedDepartmentId: true,
+      jurisdiction: { select: { id: true } },
+    },
+  });
+  // Not responsible for this area looks the same as "doesn't exist".
+  if (!issue || !(await canReviewIssue(issue, reviewer))) throw notFound("Report not found.");
+
+  // Decision S, first check: the page the official is looking at is out of date.
+  if (issue.status !== input.from) throw conflict(STALE_MESSAGE);
+  // Decision P.
+  if (!canTransition(input.from, input.to)) throw badRequest("That status change isn't allowed.");
+
+  const rejectionReason = input.to === IssueStatus.REJECTED ? input.rejectionReason : undefined;
+  if (input.to === IssueStatus.REJECTED) {
+    if (!rejectionReason) throw badRequest("Choose why this report is rejected.");
+    if (rejectionReason === RejectionReason.OTHER && !input.remarks) {
+      throw badRequest("Explain the reason in the remarks.");
+    }
+  }
+
+  // Decision Q: a verified report always has a priority.
+  const newPriority: Priority | null =
+    input.to === IssueStatus.VERIFIED ? (input.priority ?? null) : issue.priority;
+  if (input.to === IssueStatus.VERIFIED && !newPriority) throw badRequest("Choose a priority before verifying.");
+
+  // Decision R: someone must be responsible once work is being processed.
+  let newDepartmentId = issue.assignedDepartmentId;
+  if (input.to === IssueStatus.UNDER_PROCESS && input.departmentId) {
+    const department = await db.department.findFirst({
+      where: { id: input.departmentId, jurisdictionId: issue.jurisdiction?.id ?? "-" },
+      select: { id: true },
+    });
+    if (!department) throw badRequest("Choose a department of this report's authority.");
+    newDepartmentId = department.id;
+  }
+  if (input.to === IssueStatus.UNDER_PROCESS && !newDepartmentId) {
+    throw badRequest("Assign a department before processing this report.");
+  }
+
+  const now = new Date();
+
+  await db.$transaction(async (tx) => {
+    // Decision S, second check (the real guard): "update ONLY IF the status
+    // is still what the official saw". Two officials clicking at the same
+    // moment → only one update matches; the other gets count = 0.
+    // This is called optimistic concurrency control (compare-and-set).
+    const { count } = await tx.roadIssue.updateMany({
+      where: { id: issue.id, status: input.from },
+      data: {
+        status: input.to,
+        priority: newPriority,
+        assignedDepartmentId: newDepartmentId,
+        rejectionReason: rejectionReason ?? undefined,
+        // Resolved: remember when. Reopened: it's no longer resolved.
+        resolvedAt:
+          input.to === IssueStatus.RESOLVED ? now : input.to === IssueStatus.REOPENED ? null : undefined,
+      },
+    });
+    if (count === 0) throw conflict(STALE_MESSAGE); // rolls back the whole transaction
+
+    await tx.issueUpdate.create({
+      data: {
+        issueId: issue.id,
+        previousStatus: input.from,
+        newStatus: input.to,
+        remarks: input.remarks,
+        rejectionReason,
+        updatedById: reviewer.id,
+        createdAt: now,
+      },
+    });
+
+    if (newPriority !== issue.priority) {
+      await tx.priorityChange.create({
+        data: {
+          issueId: issue.id,
+          previousPriority: issue.priority,
+          newPriority,
+          changedById: reviewer.id,
+          createdAt: now,
+        },
+      });
+    }
+
+    if (newDepartmentId && newDepartmentId !== issue.assignedDepartmentId) {
+      await tx.issueAssignment.create({
+        data: { issueId: issue.id, departmentId: newDepartmentId, assignedById: reviewer.id, assignedAt: now },
+      });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        performedById: reviewer.id,
+        action: `issue.status.${input.to.toLowerCase()}`,
+        entityType: "RoadIssue",
+        entityId: issue.id,
+        metadata: { from: input.from, to: input.to, priority: newPriority, departmentId: newDepartmentId },
+      },
+    });
+  });
+
+  return { status: input.to };
+}
+
+/**
+ * One report for the official review page, or null when the reviewer isn't
+ * responsible for its area. Adds what only reviewers see: who reported it
+ * (Decision C: hidden from the public, visible to officials) and the
+ * departments it can be assigned to.
+ */
+export async function getIssueForReview(issueId: string, reviewer: CurrentUser) {
+  const found = await getIssueForViewer(issueId, reviewer);
+  if (!found || !(await canReviewIssue(found.issue, reviewer))) return null;
+
+  const [reporter, departments] = await Promise.all([
+    db.roadIssue.findUniqueOrThrow({
+      where: { id: issueId },
+      select: { createdBy: { select: { name: true, email: true } }, assignedDepartmentId: true },
+    }),
+    found.issue.jurisdiction
+      ? db.department.findMany({
+          where: { jurisdictionId: found.issue.jurisdiction.id },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
+        })
+      : [],
+  ]);
+
+  return {
+    issue: found.issue,
+    reporter: reporter.createdBy,
+    assignedDepartmentId: reporter.assignedDepartmentId,
+    departments,
+  };
+}

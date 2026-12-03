@@ -23,6 +23,8 @@ export const unauthorized = (message = "Please sign in to continue.") => new App
 export const forbidden = (message = "You don't have permission to do that.") => new AppError(403, "FORBIDDEN", message);
 export const notFound = (message = "Not found.") => new AppError(404, "NOT_FOUND", message);
 export const badRequest = (message: string, details?: unknown) => new AppError(400, "BAD_REQUEST", message, details);
+/** The data changed since the user loaded it (e.g. another official updated the report). */
+export const conflict = (message: string) => new AppError(409, "CONFLICT", message);
 export const tooManyRequests = (retryAfterSeconds: number) =>
   new AppError(429, "RATE_LIMITED", "You're doing that too often. Please try again shortly.", { retryAfterSeconds });
 
