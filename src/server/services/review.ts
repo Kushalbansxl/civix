@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { IssueStatus, Priority, RejectionReason } from "@/generated/prisma/enums";
 import { hasPermission } from "@/lib/auth/permissions";
 import { canTransition } from "@/lib/issues/workflow";
+import { ADMIN_ISSUES_PAGE_SIZE, type AdminIssuesQuery } from "@/lib/validations/admin-issues";
 import { changeStatusSchema, type ChangeStatusInput } from "@/lib/validations/review";
 import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
@@ -218,4 +219,60 @@ export async function listVerificationQueue(reviewer: CurrentUser, page: number)
   ]);
 
   return { issues, total, page, pageCount: Math.max(1, Math.ceil(total / REVIEW_PAGE_SIZE)) };
+}
+
+/** How each "All reports" sort orders the rows. */
+function adminIssuesOrderBy(sort: AdminIssuesQuery["sort"]): Prisma.RoadIssueOrderByWithRelationInput[] {
+  switch (sort) {
+    case "newest":
+      return [{ createdAt: "desc" }, { id: "desc" }];
+    case "oldest":
+      return [{ createdAt: "asc" }, { id: "asc" }];
+    default:
+      // "urgent" (Decision T): Red → Yellow → Green → not assessed, oldest first
+      // inside each. Priority is a Postgres enum, which sorts in the order it
+      // was declared (RED, YELLOW, GREEN); NULLs go last.
+      return [{ priority: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }];
+  }
+}
+
+/**
+ * Every report in the reviewer's area, any status (pending and rejected
+ * included), with search, status/priority filters, sort and pagination.
+ * Starts from reviewScope(): an official can never list another area.
+ */
+export async function listIssuesForReview(reviewer: CurrentUser, query: AdminIssuesQuery) {
+  const where: Prisma.RoadIssueWhereInput = { ...(await reviewScope(reviewer)) };
+
+  if (query.status) where.status = query.status;
+  if (query.priority) where.priority = query.priority === "NONE" ? null : query.priority;
+  if (query.q) {
+    // Officials often have a reference number: "CVX-00031", "cvx31" or "31".
+    const reference = /^(?:cvx-?)?0*(\d{1,9})$/i.exec(query.q)?.[1];
+    where.OR = [
+      { title: { contains: query.q, mode: "insensitive" } },
+      { description: { contains: query.q, mode: "insensitive" } },
+      { locality: { contains: query.q, mode: "insensitive" } },
+      { address: { contains: query.q, mode: "insensitive" } },
+      ...(reference ? [{ referenceNumber: Number(reference) }] : []),
+    ];
+  }
+
+  const [issues, total] = await db.$transaction([
+    db.roadIssue.findMany({
+      where,
+      orderBy: adminIssuesOrderBy(query.sort),
+      skip: (query.page - 1) * ADMIN_ISSUES_PAGE_SIZE,
+      take: ADMIN_ISSUES_PAGE_SIZE,
+      select: issueListSelect,
+    }),
+    db.roadIssue.count({ where }),
+  ]);
+
+  return {
+    issues,
+    total,
+    page: query.page,
+    pageCount: Math.max(1, Math.ceil(total / ADMIN_ISSUES_PAGE_SIZE)),
+  };
 }
