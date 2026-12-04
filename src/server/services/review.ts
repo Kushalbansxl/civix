@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { IssueStatus, Priority, RejectionReason } from "@/generated/prisma/enums";
 import { hasPermission } from "@/lib/auth/permissions";
+import { ACTIVE_STATUSES } from "@/lib/issues/engagement";
 import { canTransition } from "@/lib/issues/workflow";
 import { ADMIN_ISSUES_PAGE_SIZE, type AdminIssuesQuery } from "@/lib/validations/admin-issues";
 import { changeStatusSchema, type ChangeStatusInput } from "@/lib/validations/review";
@@ -274,5 +275,44 @@ export async function listIssuesForReview(reviewer: CurrentUser, query: AdminIss
     total,
     page: query.page,
     pageCount: Math.max(1, Math.ceil(total / ADMIN_ISSUES_PAGE_SIZE)),
+  };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The numbers on the official overview, for the reviewer's area only.
+ * The database does the counting (groupBy / count) and sends back numbers,
+ * never the rows themselves. Each number matches what the list it links to
+ * shows, so a card never says "4" while its list shows 7.
+ */
+export async function getReviewOverview(reviewer: CurrentUser) {
+  const scope = await reviewScope(reviewer);
+  const since = new Date(Date.now() - 30 * DAY_MS);
+
+  const [byStatus, redTotal, redOpen, resolvedRecently, oldestPending] = await Promise.all([
+    db.roadIssue.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
+    db.roadIssue.count({ where: { ...scope, priority: Priority.RED } }),
+    db.roadIssue.count({ where: { ...scope, priority: Priority.RED, status: { in: ACTIVE_STATUSES } } }),
+    db.roadIssue.count({ where: { ...scope, status: IssueStatus.RESOLVED, resolvedAt: { gte: since } } }),
+    db.roadIssue.findFirst({
+      where: { ...scope, status: IssueStatus.PENDING_VERIFICATION },
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
+    }),
+  ]);
+
+  // [{ status: "VERIFIED", _count: { _all: 4 } }, …] → { VERIFIED: 4, … }, 0 when missing.
+  const countFor = (status: IssueStatus) => byStatus.find((row) => row.status === status)?._count._all ?? 0;
+
+  return {
+    pending: countFor(IssueStatus.PENDING_VERIFICATION),
+    oldestPendingDays: oldestPending ? Math.floor((Date.now() - oldestPending.createdAt.getTime()) / DAY_MS) : null,
+    redTotal,
+    redOpen,
+    underProcess: countFor(IssueStatus.UNDER_PROCESS),
+    workInProgress: countFor(IssueStatus.WORK_IN_PROGRESS),
+    resolved: countFor(IssueStatus.RESOLVED),
+    resolvedRecently,
   };
 }
