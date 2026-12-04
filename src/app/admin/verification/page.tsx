@@ -19,8 +19,8 @@ export default async function VerificationQueuePage() {
         title="Pending verification"
         description={
           total === 1
-            ? `${total} reports waiting, oldest first.`
-            : `${total} report waiting, oldest first.`
+            ? `${total} report waiting, oldest first.`
+            : `${total} reports waiting, oldest first.`
         }
       />
 
