@@ -121,7 +121,7 @@ export function listActiveCategories() {
  * Fields a list card needs (IssueListItem). Shared by every issue list so
  * they all fetch exactly the same shape, and nothing more.
  */
-const issueListSelect = {
+export const issueListSelect = {
   id: true,
   referenceNumber: true,
   title: true,

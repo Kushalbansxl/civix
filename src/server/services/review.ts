@@ -1,11 +1,13 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { IssueStatus, Priority, RejectionReason } from "@/generated/prisma/enums";
+import { hasPermission } from "@/lib/auth/permissions";
 import { canTransition } from "@/lib/issues/workflow";
 import { changeStatusSchema, type ChangeStatusInput } from "@/lib/validations/review";
 import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { badRequest, conflict, notFound, validationError } from "@/server/errors";
-import { canReviewIssue, getIssueForViewer } from "@/server/services/issues";
+import { canReviewIssue, getIssueForViewer, issueListSelect } from "@/server/services/issues";
 
 const STALE_MESSAGE = "This report changed since you opened it. Reload the page to see the latest status.";
 
@@ -170,4 +172,50 @@ export async function getIssueForReview(issueId: string, reviewer: CurrentUser) 
     assignedDepartmentId: reporter.assignedDepartmentId,
     departments,
   };
+}
+
+export const REVIEW_PAGE_SIZE = 20;
+
+/**
+ * The row-level rule as a database filter: which reports this reviewer is
+ * responsible for. Admins: everywhere. Officials: only the jurisdictions of
+ * the departments they belong to. An official with no department sees
+ * nothing (an empty `in` list matches no rows).
+ *
+ * Every reviewer list MUST start from this, so an official can never list
+ * another city's reports, whatever the URL says.
+ */
+export async function reviewScope(reviewer: CurrentUser): Promise<Prisma.RoadIssueWhereInput> {
+  if (hasPermission(reviewer.role, "issue:review-any-jurisdiction")) return { deletedAt: null };
+
+  const memberships = await db.departmentMember.findMany({
+    where: { userId: reviewer.id },
+    select: { department: { select: { jurisdictionId: true } } },
+  });
+  const jurisdictionIds = [...new Set(memberships.map((m) => m.department.jurisdictionId))];
+  return { deletedAt: null, jurisdictionId: { in: jurisdictionIds } };
+}
+
+/**
+ * Reports waiting for verification in the reviewer's area, OLDEST first:
+ * first come, first served, so no report waits forever at the bottom.
+ */
+export async function listVerificationQueue(reviewer: CurrentUser, page: number) {
+  const where: Prisma.RoadIssueWhereInput = {
+    ...(await reviewScope(reviewer)),
+    status: IssueStatus.PENDING_VERIFICATION,
+  };
+
+  const [issues, total] = await db.$transaction([
+    db.roadIssue.findMany({
+      where,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      skip: (page - 1) * REVIEW_PAGE_SIZE,
+      take: REVIEW_PAGE_SIZE,
+      select: issueListSelect,
+    }),
+    db.roadIssue.count({ where }),
+  ]);
+
+  return { issues, total, page, pageCount: Math.max(1, Math.ceil(total / REVIEW_PAGE_SIZE)) };
 }

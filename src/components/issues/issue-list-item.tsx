@@ -27,7 +27,13 @@ export type IssueListItemData = {
 };
 
 /** Compact horizontal card used in "My reports" (and later in other lists). */
-export function IssueListItem({ issue }: { issue: IssueListItemData }) {
+export function IssueListItem({
+  issue,
+  href,
+}: {
+  issue: IssueListItemData;
+  href?: string;
+}) {
   const cover = issue.images[0]?.imageUrl;
 
   return (
@@ -56,7 +62,7 @@ export function IssueListItem({ issue }: { issue: IssueListItemData }) {
         </div>
         <h3 className="line-clamp-2 leading-snug font-medium">
           <Link
-            href={`/issues/${issue.id}`}
+            href={href ?? `/issues/${issue.id}`}
             className="after:absolute after:inset-0"
           >
             {issue.title}
