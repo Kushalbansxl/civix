@@ -6,7 +6,10 @@ import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { badRequest, forbidden, notFound } from "@/server/errors";
 import { enforceRateLimit } from "@/server/rate-limit";
+import { formatReference } from "@/lib/issues/format";
+import { commentText } from "@/server/notifications/messages";
 import { canReviewIssue, getIssueForViewer } from "@/server/services/issues";
+import { notifyFollowers } from "@/server/services/notifications";
 
 /**
  * What the page gets for each comment. No names or user ids (Decision K):
@@ -47,13 +50,23 @@ export async function createComment(user: CurrentUser, issueId: string, rawConte
 
   const isOfficial = await canReviewIssue(found.issue, user);
 
-  const [comment] = await db.$transaction([
-    db.comment.create({
+  const comment = await db.$transaction(async (tx) => {
+    const created = await tx.comment.create({
       data: { issueId, userId: user.id, content: parsed.data, isOfficial },
       select: { id: true, content: true, isOfficial: true, createdAt: true },
-    }),
-    db.roadIssue.update({ where: { id: issueId }, data: { commentCount: { increment: 1 } } }),
-  ]);
+    });
+    await tx.roadIssue.update({ where: { id: issueId }, data: { commentCount: { increment: 1 } } });
+
+    // Followers hear about it (Decision U), except the commenter (Decision V).
+    const reference = formatReference(found.issue.referenceNumber);
+    await notifyFollowers(tx, {
+      issueId,
+      actorId: user.id,
+      type: isOfficial ? "OFFICIAL_RESPONSE" : "NEW_COMMENT",
+      ...commentText(reference, isOfficial ? `Official · ${found.issue.city}` : null),
+    });
+    return created;
+  });
 
   return { ...comment, isMine: true };
 }

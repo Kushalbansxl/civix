@@ -8,8 +8,11 @@ import { ADMIN_ISSUES_PAGE_SIZE, type AdminIssuesQuery } from "@/lib/validations
 import { changeStatusSchema, type ChangeStatusInput } from "@/lib/validations/review";
 import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
+import { formatReference } from "@/lib/issues/format";
 import { badRequest, conflict, notFound, validationError } from "@/server/errors";
+import { statusChangeText } from "@/server/notifications/messages";
 import { canReviewIssue, getIssueForViewer, issueListSelect } from "@/server/services/issues";
+import { notifyFollowers } from "@/server/services/notifications";
 
 const STALE_MESSAGE = "This report changed since you opened it. Reload the page to see the latest status.";
 
@@ -24,8 +27,9 @@ const STALE_MESSAGE = "This report changed since you opened it. Reload the page 
  *  - UNDER_PROCESS needs a department of the same jurisdiction (Decision R)
  *  - if the report changed since the official loaded it → refused (Decision S)
  *  - everything is written in ONE transaction: the status, a timeline entry
- *    (IssueUpdate), priority/assignment history when they change, and an
- *    audit-log entry. History rows are only ever added, never edited.
+ *    (IssueUpdate), priority/assignment history when they change, an
+ *    audit-log entry, and a notification for every follower except the
+ *    reviewer (Decisions U, V, X). History rows are only ever added, never edited.
  *
  * Callers must check the user has "issue:review".
  */
@@ -38,10 +42,11 @@ export async function changeIssueStatus(reviewer: CurrentUser, rawInput: ChangeS
     where: { id: input.issueId, deletedAt: null },
     select: {
       id: true,
+      referenceNumber: true,
       status: true,
       priority: true,
       assignedDepartmentId: true,
-      jurisdiction: { select: { id: true } },
+      jurisdiction: { select: { id: true, name: true } },
     },
   });
   // Not responsible for this area looks the same as "doesn't exist".
@@ -80,6 +85,9 @@ export async function changeIssueStatus(reviewer: CurrentUser, rawInput: ChangeS
   }
 
   const now = new Date();
+  const departmentName = newDepartmentId
+    ? ((await db.department.findUnique({ where: { id: newDepartmentId }, select: { name: true } }))?.name ?? null)
+    : null;
 
   await db.$transaction(async (tx) => {
     // Decision S, second check (the real guard): "update ONLY IF the status
@@ -138,6 +146,21 @@ export async function changeIssueStatus(reviewer: CurrentUser, rawInput: ChangeS
         entityId: issue.id,
         metadata: { from: input.from, to: input.to, priority: newPriority, departmentId: newDepartmentId },
       },
+    });
+
+    // Tell the followers (Decision U), in the same transaction (Decision X).
+    await notifyFollowers(tx, {
+      issueId: issue.id,
+      actorId: reviewer.id,
+      type: "STATUS_CHANGED",
+      ...statusChangeText({
+        reference: formatReference(issue.referenceNumber),
+        to: input.to,
+        authorityName: issue.jurisdiction?.name ?? null,
+        departmentName,
+        priority: newPriority,
+        rejectionReason: rejectionReason ?? null,
+      }),
     });
   });
 
