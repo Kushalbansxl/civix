@@ -24,9 +24,7 @@ export function StatCard({
           "block rounded-xl border bg-surface p-4 transition-colors hover:bg-muted/50",
           tone === "danger" && "border-priority-red/40",
         )}>
-      <div
-        
-      >
+     
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">{label}</span>
 
@@ -37,7 +35,7 @@ export function StatCard({
 
         {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
 
-      </div>
+      
     </Link>
   );
 }
