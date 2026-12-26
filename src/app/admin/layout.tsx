@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { UserMenu } from "@/components/layout/user-menu";
 import { Separator } from "@/components/ui/separator";
@@ -19,7 +20,10 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
           <span className="text-sm text-muted-foreground">Government dashboard</span>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <Suspense fallback={null}>
+              <NotificationBell />
+            </Suspense>
             <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
               <UserMenu />
             </Suspense>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Bell } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -8,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/auth/session";
 import { listNotifications } from "@/server/services/notifications";
 import { MarkAllReadButton } from "@/components/notifications/mark-all-read-button";
+import { NotificationLink } from "@/components/notifications/notification-link";
 
 export const metadata: Metadata = { title: "Notifications" };
 
@@ -49,12 +49,13 @@ export default async function NotificationsPage() {
                 <p className={cn(unread && "font-bold")}>
                   {unread && <span className="sr-only">Unread: </span>}
                   {notification.issueId ? (
-                    <Link
-                      href={`/issues/${notification.issueId}`}
-                      className="after:absolute after:inset-0"
+                    <NotificationLink
+                      notificationId={notification.id}
+                      issueId={notification.issueId}
+                      unread={unread}
                     >
                       {notification.title}
-                    </Link>
+                    </NotificationLink>
                   ) : (
                     notification.title
                   )}

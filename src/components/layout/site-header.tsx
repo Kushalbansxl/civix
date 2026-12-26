@@ -3,12 +3,13 @@ import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MainNav, MainNavLinks } from "./main-nav";
 import { MobileNav, MobileNavFallback } from "./mobile-nav";
+import { NotificationBell } from "./notification-bell";
 import { UserMenu } from "./user-menu";
 
 /**
  * The header shell is static (prerendered). Parts that need request data
  * stream in behind their own Suspense boundaries: the navs read the URL
- * (to highlight the current page) and the account area reads the session.
+ * (to highlight the current page) and the bell and account menu read the session.
  */
 export function SiteHeader() {
   return (
@@ -21,7 +22,10 @@ export function SiteHeader() {
         <Suspense fallback={<MainNavLinks pathname={null} />}>
           <MainNav />
         </Suspense>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          <Suspense fallback={null}>
+            <NotificationBell />
+          </Suspense>
           <Suspense fallback={<Skeleton className="h-8 w-28 rounded-lg" />}>
             <UserMenu />
           </Suspense>

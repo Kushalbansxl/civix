@@ -63,3 +63,9 @@ Creates a road issue. Input (validated by `createIssueSchema`):
 Rate limit: 10 reports/hour. Returns `{ ok: true, data: { id, referenceNumber } }`
 or `{ ok: false, error, fieldErrors? }`. In one transaction it creates the
 issue, its photos, the first status-timeline entry and the reporter's follow.
+
+## Notifications
+
+### `GET /api/notifications/unread-count` — for the header bell
+- Auth: any signed-in user with `issue:engage`. Counts only the caller's own.
+- `200` → `{ count }`. Never cached.
