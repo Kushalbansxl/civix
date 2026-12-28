@@ -72,12 +72,14 @@ export async function changeIssueStatus(reviewer: CurrentUser, rawInput: ChangeS
 
   // Decision R: someone must be responsible once work is being processed.
   let newDepartmentId = issue.assignedDepartmentId;
-  if (input.to === IssueStatus.UNDER_PROCESS && input.departmentId) {
+  const chosenDepartmentId = input.departmentId ?? issue.assignedDepartmentId;
+  if (input.to === IssueStatus.UNDER_PROCESS && chosenDepartmentId) {
     const department = await db.department.findFirst({
-      where: { id: input.departmentId, jurisdictionId: issue.jurisdiction?.id ?? "-" },
+      // Must still be active, even if this (reopened) report had it before (Decision A5).
+      where: { id: chosenDepartmentId, jurisdictionId: issue.jurisdiction?.id ?? "-", isActive: true },
       select: { id: true },
     });
-    if (!department) throw badRequest("Choose a department of this report's authority.");
+    if (!department) throw badRequest("Choose an active department of this report's authority.");
     newDepartmentId = department.id;
   }
   if (input.to === IssueStatus.UNDER_PROCESS && !newDepartmentId) {
@@ -184,7 +186,7 @@ export async function getIssueForReview(issueId: string, reviewer: CurrentUser) 
     }),
     found.issue.jurisdiction
       ? db.department.findMany({
-          where: { jurisdictionId: found.issue.jurisdiction.id },
+          where: { jurisdictionId: found.issue.jurisdiction.id, isActive: true },
           orderBy: { name: "asc" },
           select: { id: true, name: true },
         })

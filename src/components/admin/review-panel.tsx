@@ -33,7 +33,10 @@ export function ReviewPanel({ issueId, status, priority, assignedDepartmentId, d
 
   const [target, setTarget] = useState<IssueStatus | null>(null);
   const [newPriority, setNewPriority] = useState<Priority | "">(priority ?? "");
-  const [departmentId, setDepartmentId] = useState(assignedDepartmentId ?? departments[0]?.id ?? "");
+  // Keep the current department, unless it has been deactivated since.
+  const [departmentId, setDepartmentId] = useState(
+    (departments.find(({ id }) => id === assignedDepartmentId) ?? departments[0])?.id ?? "",
+  );
   const [rejectionReason, setRejectionReason] = useState<RejectionReason | "">("");
   const [remarks, setRemarks] = useState("");
   const [error, setError] = useState<string | null>(null);
