@@ -20,7 +20,12 @@ export type CurrentUser = {
   email: string;
   image: string | null;
   role: Role;
+  /** Signed in with a temporary password: may do nothing until they choose their own. */
+  mustChangePassword: boolean;
 };
+
+/** Where users with a temporary password are sent, whatever they tried to open. */
+const CHANGE_PASSWORD_PATH = "/change-password";
 
 /** The signed-in user, or null. Deduplicated per request via React `cache`. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -36,13 +41,15 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     email: user.email,
     image: user.image ?? null,
     role: user.role as Role,
+    mustChangePassword: user.mustChangePassword ?? false,
   };
 });
 
-/** For pages: redirects to /login when signed out. */
+/** For pages: redirects to /login when signed out, or to choose a password when it's temporary. */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (user.mustChangePassword) redirect(CHANGE_PASSWORD_PATH);
   return user;
 }
 
@@ -60,6 +67,8 @@ export async function requirePermission(permission: Permission): Promise<Current
 export async function requireApiPermission(permission: Permission): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) throw unauthorized();
+  // Otherwise the page redirect could be skipped by calling an action directly.
+  if (user.mustChangePassword) throw forbidden("Choose your own password first.");
   if (!hasPermission(user.role, permission)) throw forbidden();
   return user;
 }

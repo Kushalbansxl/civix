@@ -15,6 +15,8 @@ export const RATE_LIMITS = {
   comment: { limit: 20, windowMs: 60 * 60 * 1000 }, // 20 comments / hour
   commentDelete: { limit: 30, windowMs: 60 * 60 * 1000 }, // 30 deletions / hour
   flag: { limit: 20, windowMs: 60 * 60 * 1000 }, // 20 flags / hour
+  passwordChange: { limit: 10, windowMs: 60 * 60 * 1000 }, // 10 attempts / hour
+  staffAccount: { limit: 30, windowMs: 60 * 60 * 1000 }, // 30 accounts created or handed over / hour
 } satisfies Record<string, RateLimitRule>;
 
 /**

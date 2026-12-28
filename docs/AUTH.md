@@ -55,3 +55,15 @@ With Next.js Cache Components, the dev server reports the session read as
 changes and deactivation take effect on the very next request. Pages still
 prerender a static shell and stream the signed-in parts. Revisit with
 `"use cache: private"` if navigation latency becomes noticeable.
+
+## Official and admin accounts
+
+- Admins create them (`src/server/services/staff.ts`). An account belongs to a
+  **position**, not a person, so it is handed over instead of deleted.
+- Creating or handing over sets a random temporary password, shown once, and
+  `users.mustChangePassword`. Until the user picks their own at
+  `/change-password`, `session.ts` redirects every page there and refuses
+  every action and API call.
+- Handing over also ends all of the account's sessions and records who takes
+  over in the audit log. Admins can't hand over their own account, so keep at
+  least two.

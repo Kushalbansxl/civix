@@ -39,6 +39,15 @@ export const auth = betterAuth({
         input: false,
         returned: true,
       },
+      // Set by an admin's temporary password; cleared by changeOwnPassword().
+      // `input: false`: the user can't clear it through the auth API.
+      mustChangePassword: {
+        type: "boolean",
+        required: false,
+        input: false,
+        returned: true,
+        defaultValue: false,
+      },
     },
   },
 

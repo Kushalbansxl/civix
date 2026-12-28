@@ -83,6 +83,8 @@ model User {
   role          Role      @default(CITIZEN)
   // Soft-disable instead of deleting a user who owns reports/audit history.
   deactivatedAt DateTime?
+    // TRUE after an admin sets a temporary password, until the user picks their own.
+  mustChangePassword Boolean @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
