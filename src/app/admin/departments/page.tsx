@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { DepartmentToggle } from "@/components/admin/department-toggle";
+import { ActiveToggle } from "@/components/admin/active-toggle";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { requirePermission } from "@/server/auth/session";
 import { listDepartments } from "@/server/services/departments";
+import { setDepartmentActiveAction } from "./actions";
 
 export const metadata: Metadata = { title: "Departments" };
 
@@ -31,7 +32,11 @@ export default async function DepartmentsPage() {
 
             {!department.isActive && <Badge variant="outline">Inactive</Badge>}
             <div className="mt-3">
-              <DepartmentToggle departmentId={department.id} name={department.name} isActive={department.isActive} />
+              <ActiveToggle
+                name={department.name}
+                isActive={department.isActive}
+                action={setDepartmentActiveAction.bind(null, department.id)}
+              />
             </div>
           </li>
         ))}

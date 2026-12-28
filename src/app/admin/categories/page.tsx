@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { ActiveToggle } from "@/components/admin/active-toggle";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { requirePermission } from "@/server/auth/session";
 import { listCategories } from "@/server/services/categories";
 import { CategoryBadge } from "@/components/issues/category-badge";
+import { setCategoryActiveAction } from "./actions";
 
 export const metadata: Metadata = { title: "Categories" };
 
@@ -33,6 +35,13 @@ export default async function CategoriesPage() {
               {category._count.issues}{" "}
               {category._count.issues === 1 ? "report" : "reports"}
             </p>
+            <div className="mt-3">
+              <ActiveToggle
+                name={category.name}
+                isActive={category.isActive}
+                action={setCategoryActiveAction.bind(null, category.id)}
+              />
+            </div>
           </li>
         ))}
       </ul>

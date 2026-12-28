@@ -16,7 +16,7 @@ import {
   type ExploreQuery,
 } from "@/lib/validations/explore";
 import {
-  listActiveCategories,
+  listFilterCategories,
   listJurisdictionCities,
   listPublicIssues,
 } from "@/server/services/issues";
@@ -56,7 +56,7 @@ async function ExploreContent({
   const query = exploreQuerySchema.parse(await searchParams);
   const [{ issues, total, pageCount }, categories, cities] = await Promise.all([
     listPublicIssues(query),
-    listActiveCategories(),
+    listFilterCategories(),
     listJurisdictionCities(),
   ]);
 

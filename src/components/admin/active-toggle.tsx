@@ -1,13 +1,19 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setDepartmentActiveAction } from "@/app/admin/departments/actions";
 import { Button } from "@/components/ui/button";
+import type { ActionResult } from "@/lib/action-result";
 
-type DepartmentToggleProps = { departmentId: string; name: string; isActive: boolean };
+type ActiveToggleProps = {
+  /** What is being turned on or off, for screen readers. */
+  name: string;
+  isActive: boolean;
+  /** The server action, with the item's id already filled in (`.bind(null, id)`). */
+  action: (isActive: boolean) => Promise<ActionResult<null>>;
+};
 
-/** Turns a department off, or back on. No "are you sure?": it's easy to undo. */
-export function DepartmentToggle({ departmentId, name, isActive }: DepartmentToggleProps) {
+/** Turns something off, or back on. No "are you sure?": it's easy to undo. */
+export function ActiveToggle({ name, isActive, action }: ActiveToggleProps) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const label = isActive ? "Deactivate" : "Activate";
@@ -15,7 +21,7 @@ export function DepartmentToggle({ departmentId, name, isActive }: DepartmentTog
   function handleClick() {
     setError(null);
     startTransition(async () => {
-      const result = await setDepartmentActiveAction(departmentId, !isActive);
+      const result = await action(!isActive);
       startTransition(() => {
         if (!result.ok) setError(result.error);
       });

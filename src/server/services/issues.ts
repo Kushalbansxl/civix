@@ -118,6 +118,18 @@ export function listActiveCategories() {
 }
 
 /**
+ * Categories for the Explore filter: the active ones, plus hidden ones that
+ * older reports still use, so those reports can still be found.
+ */
+export function listFilterCategories() {
+  return db.issueCategory.findMany({
+    where: { OR: [{ isActive: true }, { issues: { some: {} } }] },
+    orderBy: { sortOrder: "asc" },
+    select: { slug: true, name: true },
+  });
+}
+
+/**
  * Fields a list card needs (IssueListItem). Shared by every issue list so
  * they all fetch exactly the same shape, and nothing more.
  */
