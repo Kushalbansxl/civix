@@ -160,3 +160,13 @@ export function listStaff(admin: CurrentUser) {
     },
   });
 }
+
+/** Departments an official can be given, grouped by authority. */
+export function listAssignableDepartments(admin: CurrentUser) {
+  assertCanManageUsers(admin);
+  return db.department.findMany({
+    where: { isActive: true },
+    orderBy: [{ jurisdiction: { name: "asc" } }, { name: "asc" }],
+    select: { id: true, name: true, jurisdiction: { select: { name: true } } },
+  });
+}

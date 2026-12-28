@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
+import { CreateStaffForm } from "@/components/admin/create-staff-form";
+import { HandOverForm } from "@/components/admin/hand-over-form";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ROLE_LABELS } from "@/lib/constants";
 import { requirePermission } from "@/server/auth/session";
-import { listStaff } from "@/server/services/staff";
+import { listAssignableDepartments, listStaff } from "@/server/services/staff";
 
 export const metadata: Metadata = { title: "Users & officials" };
 
 /** Every official and admin account. Accounts belong to positions, not people. */
 export default async function UsersPage() {
   const admin = await requirePermission("users:manage");
-  const staff = await listStaff(admin);
+  const [staff, departments] = await Promise.all([listStaff(admin), listAssignableDepartments(admin)]);
 
   return (
     <div className="space-y-6">
@@ -18,6 +20,8 @@ export default async function UsersPage() {
         title="Users & officials"
         description="Accounts that can review reports or manage Civix."
       />
+
+      <CreateStaffForm departments={departments} />
 
       <ul className="space-y-3">
         {staff.map((account) => {
@@ -36,6 +40,12 @@ export default async function UsersPage() {
                 <p className="mt-1 text-sm">
                   {department.name} · {department.jurisdiction.name}
                 </p>
+              )}
+              {/* Decision A3: another admin has to hand over your own account. */}
+              {account.id !== admin.id && (
+                <div className="mt-3">
+                  <HandOverForm userId={account.id} name={account.name} />
+                </div>
               )}
             </li>
           );
