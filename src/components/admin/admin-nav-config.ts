@@ -1,15 +1,12 @@
 import {
   Building2,
-  ChartColumn,
   ClipboardCheck,
   Flag,
   LayoutDashboard,
   ListTodo,
-  Map,
   ScrollText,
   Tags,
   UsersRound,
-  Waypoints,
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/lib/auth/permissions";
@@ -34,13 +31,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { href: "/admin", label: "Overview", icon: LayoutDashboard, permission: "dashboard:access" },
       { href: "/admin/issues", label: "All reports", icon: ListTodo, permission: "issue:review" },
       { href: "/admin/verification", label: "Pending verification", icon: ClipboardCheck, permission: "issue:review" },
-      { href: "/admin/assignments", label: "Assignments", icon: Waypoints, permission: "issue:review" },
-      { href: "/admin/map", label: "Geographic map", icon: Map, permission: "issue:review" },
     ],
-  },
-  {
-    label: "Insights",
-    items: [{ href: "/admin/analytics", label: "Analytics", icon: ChartColumn, permission: "dashboard:access" }],
   },
   {
     label: "Administration",
