@@ -22,6 +22,8 @@ export type PublicComment = {
   isOfficial: boolean;
   isMine: boolean;
   createdAt: Date;
+  /** Set when an admin edited a flagged official response. */
+  editedAt: Date | null;
 };
 
 /**
@@ -53,7 +55,7 @@ export async function createComment(user: CurrentUser, issueId: string, rawConte
   const comment = await db.$transaction(async (tx) => {
     const created = await tx.comment.create({
       data: { issueId, userId: user.id, content: parsed.data, isOfficial },
-      select: { id: true, content: true, isOfficial: true, createdAt: true },
+      select: { id: true, content: true, isOfficial: true, createdAt: true, editedAt: true },
     });
     await tx.roadIssue.update({ where: { id: issueId }, data: { commentCount: { increment: 1 } } });
 
@@ -81,7 +83,7 @@ export async function listComments(issueId: string, viewerId: string | null): Pr
     where: { issueId, hiddenAt: null },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: 200,
-    select: { id: true, content: true, isOfficial: true, createdAt: true, userId: true },
+    select: { id: true, content: true, isOfficial: true, createdAt: true, editedAt: true, userId: true },
   });
 
   // userId is only used to work out `isMine`, then dropped (like createdById in 6a).

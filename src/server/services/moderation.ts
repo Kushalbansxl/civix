@@ -3,11 +3,11 @@ import type { Prisma } from "@/generated/prisma/client";
 import { FlagStatus, NotificationType } from "@/generated/prisma/enums";
 import { hasPermission } from "@/lib/auth/permissions";
 import { formatReference } from "@/lib/issues/format";
-import { FLAG_REASONS, type FlagReason } from "@/lib/validations/comment";
+import { commentContentSchema, FLAG_REASONS, type FlagReason } from "@/lib/validations/comment";
 import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { badRequest, conflict, forbidden } from "@/server/errors";
-import { commentHiddenText } from "@/server/notifications/messages";
+import { commentEditedText, commentHiddenText } from "@/server/notifications/messages";
 
 const ALREADY_REVIEWED = "This comment has already been reviewed. Reload the page.";
 
@@ -98,6 +98,59 @@ export async function hideFlaggedComment(admin: CurrentUser, commentId: string, 
         entityType: "Comment",
         entityId: commentId,
         metadata: { reason, flagsClosed },
+      },
+    });
+  });
+}
+
+/**
+ * Changes the text of a flagged OFFICIAL response, which can't be hidden or
+ * deleted. An admin is putting words in an authority's mouth, so it always
+ * leaves three traces: citizens see "Edited by an administrator", the audit
+ * log keeps the original text, and the official is told.
+ */
+export async function editFlaggedOfficialComment(admin: CurrentUser, commentId: string, rawContent: string): Promise<void> {
+  assertCanModerate(admin);
+  const parsed = commentContentSchema.safeParse(rawContent);
+  if (!parsed.success) throw badRequest(parsed.error.issues[0]?.message ?? "Invalid comment.");
+  const content = parsed.data;
+
+  await db.$transaction(async (tx) => {
+    const flagsClosed = await closeFlags(tx, admin, commentId, FlagStatus.ACTIONED);
+
+    const comment = await tx.comment.findUniqueOrThrow({
+      where: { id: commentId },
+      select: {
+        content: true,
+        userId: true,
+        isOfficial: true,
+        issue: { select: { id: true, referenceNumber: true } },
+      },
+    });
+    // Nobody rewrites what a citizen said: their comment is hidden or left alone.
+    if (!comment.isOfficial) throw badRequest("Only official responses can be edited.");
+    if (comment.content === content) throw badRequest("Change the text, or dismiss the flag if it's fine.");
+
+    await tx.comment.update({ where: { id: commentId }, data: { content, editedAt: new Date() } });
+
+    // The author may be the admin who is editing: no need to tell yourself (Decision V).
+    if (comment.userId !== admin.id) {
+      await tx.notification.create({
+        data: {
+          userId: comment.userId,
+          issueId: comment.issue.id,
+          type: NotificationType.SYSTEM,
+          ...commentEditedText(formatReference(comment.issue.referenceNumber)),
+        },
+      });
+    }
+    await tx.auditLog.create({
+      data: {
+        performedById: admin.id,
+        action: "comment.edit",
+        entityType: "Comment",
+        entityId: commentId,
+        metadata: { before: comment.content, after: content, flagsClosed },
       },
     });
   });

@@ -53,6 +53,7 @@ export default async function ModerationPage() {
                 <ModerationActions
                   commentId={comment.id}
                   isOfficial={comment.isOfficial}
+                  content={comment.content}
                   defaultReason={reasonKey(mostCommon)}
                 />
               </li>

@@ -111,3 +111,11 @@ export function commentHiddenText(reference: string, reason: FlagReason): Notifi
     message: `Your comment on report ${reference} was hidden by an admin because it ${HIDDEN_PHRASES[reason]}.`,
   };
 }
+
+/** Told to the official whose flagged response an admin changed. */
+export function commentEditedText(reference: string): NotificationText {
+  return {
+    title: `Your response on ${reference} was edited`,
+    message: `Your response on report ${reference} was edited by an admin. Open the report to read it.`,
+  };
+}

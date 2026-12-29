@@ -142,6 +142,11 @@ export function CommentItem({ comment, officialLabel, signedIn }: CommentItemPro
         )}
       </div>
       <p className="whitespace-pre-line text-pretty">{comment.content}</p>
+      {comment.editedAt && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Edited by an administrator · {formatDate(comment.editedAt)}
+        </p>
+      )}
       {flagStep === "choosing" && (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 p-2 text-sm">
           <label htmlFor={`flag-${comment.id}`}>Why are you flagging this?</label>
