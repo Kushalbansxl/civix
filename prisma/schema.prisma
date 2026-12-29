@@ -361,6 +361,7 @@ model Comment {
   hiddenById   String?
   hiddenBy     User?     @relation("CommentModerator", fields: [hiddenById], references: [id], onDelete: SetNull)
   hiddenReason String?
+  editedAt     DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -1,6 +1,7 @@
 import "server-only";
 import { IssueStatus, type Priority, type RejectionReason } from "@/generated/prisma/enums";
 import { PRIORITY_META } from "@/lib/issues/display";
+import type { FlagReason } from "@/lib/validations/comment";
 
 /**
  * The words of every notification (Decision W), in one place.
@@ -89,4 +90,24 @@ export function commentText(reference: string, officialLabel: string | null): No
   return officialLabel
     ? { title: `Official response on ${reference}`, message: `${officialLabel} responded on report ${reference}.` }
     : { title: `New comment on ${reference}`, message: `A citizen commented on report ${reference}.` };
+}
+
+/** Why a comment was hidden, phrased to follow "…because it ". */
+const HIDDEN_PHRASES: Record<FlagReason, string> = {
+  SPAM: "was spam or advertising",
+  ABUSIVE: "was abusive or hateful",
+  PERSONAL_INFO: "shared someone's personal information",
+  FALSE_INFO: "was false or misleading",
+  OFF_TOPIC: "wasn't about this road problem",
+};
+
+/**
+ * Told to the author of a hidden comment (Decision A6): the reason, but not
+ * that someone flagged it, so nobody goes looking for who did.
+ */
+export function commentHiddenText(reference: string, reason: FlagReason): NotificationText {
+  return {
+    title: `Your comment on ${reference} was hidden`,
+    message: `Your comment on report ${reference} was hidden by an admin because it ${HIDDEN_PHRASES[reason]}.`,
+  };
 }
