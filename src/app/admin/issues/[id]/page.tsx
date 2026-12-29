@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
+import { AssignAuthorityForm } from "@/components/admin/assign-authority-form";
 import { ReviewPanel } from "@/components/admin/review-panel";
 import { CategoryBadge } from "@/components/issues/category-badge";
 import { IssuePhotos } from "@/components/issues/issue-photos";
@@ -10,8 +11,10 @@ import { IssueTimeline } from "@/components/issues/issue-timeline";
 import { PriorityBadge } from "@/components/issues/priority-badge";
 import { StatusBadge } from "@/components/issues/status-badge";
 import { IssueLocationMap } from "@/components/map/issue-location-map";
+import { IssueStatus } from "@/generated/prisma/enums";
 import { formatDate, formatLocation, formatReference } from "@/lib/issues/format";
 import { requirePermission } from "@/server/auth/session";
+import { listJurisdictions } from "@/server/services/jurisdictions";
 import { getIssueForReview } from "@/server/services/review";
 
 export const metadata: Metadata = { title: "Review report" };
@@ -27,6 +30,12 @@ export default async function ReviewIssuePage({ params }: PageProps<"/admin/issu
   if (!review) notFound();
 
   const { issue, reporter, assignedDepartmentId, departments } = review;
+  // Only admins get here for a report without an authority: officials
+  // review the reports of their own.
+  const needsAuthority = issue.jurisdiction === null && issue.status !== IssueStatus.REJECTED;
+  // Without one there are no departments, so processing can't start (Decision R).
+  const blocked =
+    needsAuthority && (issue.status === IssueStatus.VERIFIED || issue.status === IssueStatus.REOPENED);
 
   return (
     <div className="space-y-6">
@@ -58,15 +67,18 @@ export default async function ReviewIssuePage({ params }: PageProps<"/admin/issu
         <h2 id="actions-heading" className="font-semibold">
           Next step
         </h2>
-        <ReviewPanel
-          // A new status remounts the panel, so it starts fresh after each change.
-          key={issue.status}
-          issueId={issue.id}
-          status={issue.status}
-          priority={issue.priority}
-          assignedDepartmentId={assignedDepartmentId}
-          departments={departments}
-        />
+        {needsAuthority && <AssignAuthorityForm issueId={issue.id} authorities={await listJurisdictions()} />}
+        {!blocked && (
+          <ReviewPanel
+            // A new status or authority remounts the panel, so it starts fresh.
+            key={`${issue.status}-${issue.jurisdiction?.id}`}
+            issueId={issue.id}
+            status={issue.status}
+            priority={issue.priority}
+            assignedDepartmentId={assignedDepartmentId}
+            departments={departments}
+          />
+        )}
       </section>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">

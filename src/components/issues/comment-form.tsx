@@ -13,6 +13,8 @@ type CommentFormProps = {
   signedIn: boolean;
   /** False for reports that don't accept comments (Decision J). */
   open: boolean;
+  /** How the comment will be signed: "Citizen", or e.g. "Official · Pune". */
+  shownAs: string;
 };
 
 /**
@@ -20,7 +22,7 @@ type CommentFormProps = {
  * schema as the server), then the server action saves it and refreshes the
  * page, so the new comment appears in the list from the database.
  */
-export function CommentForm({ issueId, signedIn, open }: CommentFormProps) {
+export function CommentForm({ issueId, signedIn, open, shownAs }: CommentFormProps) {
   const [content, setContent] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -93,7 +95,7 @@ export function CommentForm({ issueId, signedIn, open }: CommentFormProps) {
           </p>
         ) : (
           <p id="comment-hint" className="text-xs text-muted-foreground">
-            Shown as &ldquo;Citizen&rdquo;. Your name is never displayed.
+            Shown as &ldquo;{shownAs}&rdquo;. Your name is never displayed.
             {remaining < 100 && ` ${remaining} characters left.`}
           </p>
         )}

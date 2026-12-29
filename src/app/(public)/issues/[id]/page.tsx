@@ -28,7 +28,7 @@ import {
   formatReference,
 } from "@/lib/issues/format";
 import { getCurrentUser } from "@/server/auth/session";
-import { getIssueForViewer, type IssueDetail } from "@/server/services/issues";
+import { canReviewIssue, getIssueForViewer, type IssueDetail } from "@/server/services/issues";
 import { getVoteState } from "@/server/services/votes";
 import { IssueTimeline } from "@/components/issues/issue-timeline";
 import { isFollowing } from "@/server/services/follows";
@@ -95,11 +95,13 @@ async function IssueContent({
   const { issue, isReporter } = result;
   // Both are cached/cheap: getCurrentUser() already ran inside loadIssue().
   const viewer = await getCurrentUser();
-  const [voteState, followState, comments] = await Promise.all([
+  const [voteState, followState, comments, postsAsOfficial] = await Promise.all([
     getVoteState(issue.id, viewer?.id ?? null),
     isFollowing(issue.id, viewer?.id ?? null),
     listComments(issue.id, viewer?.id ?? null),
+    viewer ? canReviewIssue(issue, viewer) : false,
   ]);
+  const officialLabel = `Official · ${issue.city}`;
 
   return (
     <article className="space-y-6">
@@ -158,13 +160,14 @@ async function IssueContent({
           <Section title="Comments">
             <CommentList
               comments={comments}
-              officialLabel={`Official · ${issue.city}`}
+              officialLabel={officialLabel}
               signedIn={viewer !== null}
             />
             <CommentForm
               issueId={issue.id}
               signedIn={viewer !== null}
               open={isCommentable(issue.status)}
+              shownAs={postsAsOfficial ? officialLabel : "Citizen"}
             />
           </Section>
         </div>
