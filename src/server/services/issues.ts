@@ -1,7 +1,9 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import { IssueImageType, IssueStatus } from "@/generated/prisma/enums";
+import { IssueImageType, IssueStatus, type Priority } from "@/generated/prisma/enums";
 import { hasPermission } from "@/lib/auth/permissions";
+import { ACTIVE_STATUSES } from "@/lib/issues/engagement";
+import { MAP_PIN_LIMIT, type MapBounds } from "@/lib/validations/map";
 import { normalizeCity } from "@/lib/issues/format";
 import {
   DEFAULT_PUBLIC_STATUSES,
@@ -336,3 +338,45 @@ export async function getIssueForViewer(id: string, viewer: CurrentUser | null) 
 }
 
 export type IssueDetail = NonNullable<Awaited<ReturnType<typeof getIssueForViewer>>>["issue"];
+
+/** What the map needs per report: enough for a pin and its small card. */
+export type MapPin = {
+  id: string;
+  referenceNumber: number;
+  title: string;
+  latitude: number;
+  longitude: number;
+  status: IssueStatus;
+  priority: Priority | null;
+};
+
+/**
+ * Reports inside a map's visible area. Only ACTIVE_STATUSES (Decision M1):
+ * problems still on the road, so never pending ones and no resolved ones.
+ *
+ * Never returns more than MAP_PIN_LIMIT, even for the whole world. The most
+ * urgent come first, so if some are left out it's the least urgent, and
+ * `truncated` lets the page ask the user to zoom in.
+ */
+export async function listMapIssues(bounds: MapBounds): Promise<{ pins: MapPin[]; truncated: boolean }> {
+  const pins = await db.roadIssue.findMany({
+    where: {
+      deletedAt: null,
+      status: { in: ACTIVE_STATUSES },
+      latitude: { gte: bounds.south, lte: bounds.north },
+      longitude: { gte: bounds.west, lte: bounds.east },
+    },
+    orderBy: [{ priority: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
+    take: MAP_PIN_LIMIT + 1, // one extra tells us whether there are more
+    select: {
+      id: true,
+      referenceNumber: true,
+      title: true,
+      latitude: true,
+      longitude: true,
+      status: true,
+      priority: true,
+    },
+  });
+  return { pins: pins.slice(0, MAP_PIN_LIMIT), truncated: pins.length > MAP_PIN_LIMIT };
+}

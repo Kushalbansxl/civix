@@ -69,3 +69,10 @@ issue, its photos, the first status-timeline entry and the reporter's follow.
 ### `GET /api/notifications/unread-count` — for the header bell
 - Auth: any signed-in user with `issue:engage`. Counts only the caller's own.
 - `200` → `{ count }`. Never cached.
+
+## Map
+
+### `GET /api/issues/map?north=&south=&east=&west=` — pins for the visible area
+- Auth: none. Returns only verified reports that still need repair.
+- `200` → `{ pins, truncated }`. At most 500 pins, most urgent first;
+  `truncated` is true when more exist.
