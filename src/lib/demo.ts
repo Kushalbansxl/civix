@@ -1,4 +1,29 @@
 /**
+ * The public demo site (DEMO_MODE=true): one-click sign-in to shared
+ * accounts, a banner on every page, and a database that is reset every night.
+ */
+
+/** In this public repository, so it protects nothing: see maySeedDemoData(). */
+export const DEMO_PASSWORD = "civix-demo-123";
+
+/** The accounts behind the "Try as…" buttons. */
+export const DEMO_ACCOUNTS = {
+  CITIZEN: "citizen@civix.dev",
+  OFFICIAL: "official.pune@civix.dev",
+  ADMIN: "admin@civix.dev",
+} as const;
+
+export type DemoRole = keyof typeof DEMO_ACCOUNTS;
+
+/**
+ * Accounts that many strangers use at once. Nobody may change their password
+ * or end their sessions: the first visitor could lock out everyone else.
+ */
+export function isDemoAccount(email: string): boolean {
+  return (Object.values(DEMO_ACCOUNTS) as string[]).includes(email.toLowerCase());
+}
+
+/**
  * Whether `npm run db:seed` may add the demo accounts and reports.
  *
  * Their password is in this public repository, and one of them is an ADMIN,

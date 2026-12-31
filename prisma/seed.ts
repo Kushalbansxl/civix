@@ -12,7 +12,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { hashPassword } from "better-auth/crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { Role } from "../src/generated/prisma/enums";
-import { maySeedDemoData } from "../src/lib/demo";
+import { DEMO_ACCOUNTS, DEMO_PASSWORD, maySeedDemoData } from "../src/lib/demo";
 import { seedDemoIssues } from "./seed-demo-issues";
 
 const db = new PrismaClient({
@@ -45,19 +45,18 @@ const jurisdictions = [
   },
 ];
 
-// Public knowledge: never on a real site (see src/lib/demo.ts). Override the password with SEED_DEMO_PASSWORD.
-const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? "civix-demo-123";
+// Public knowledge: never on a real site (see src/lib/demo.ts).
 const demoUsers = [
-  { name: "Asha Citizen", email: "citizen@civix.dev", role: Role.CITIZEN },
+  { name: "Asha Citizen", email: DEMO_ACCOUNTS.CITIZEN, role: Role.CITIZEN },
   { name: "Vikram Citizen", email: "citizen2@civix.dev", role: Role.CITIZEN },
   { name: "Priya Citizen", email: "citizen3@civix.dev", role: Role.CITIZEN },
   {
     name: "Rahul Official",
-    email: "official.pune@civix.dev",
+    email: DEMO_ACCOUNTS.OFFICIAL,
     role: Role.OFFICIAL,
     department: { jurisdiction: "Pune Municipal Corporation", name: "Road Department", title: "Junior Engineer" },
   },
-  { name: "Meera Admin", email: "admin@civix.dev", role: Role.ADMIN },
+  { name: "Meera Admin", email: DEMO_ACCOUNTS.ADMIN, role: Role.ADMIN },
 ];
 
 /**
@@ -148,8 +147,8 @@ async function main() {
     const ids = await seedDemoUsers();
     await seedDemoIssues(db, {
       citizenIds: demoUsers.filter((u) => u.role === Role.CITIZEN).map((u) => ids.get(u.email)!),
-      puneOfficialId: ids.get("official.pune@civix.dev")!,
-      adminId: ids.get("admin@civix.dev")!,
+      puneOfficialId: ids.get(DEMO_ACCOUNTS.OFFICIAL)!,
+      adminId: ids.get(DEMO_ACCOUNTS.ADMIN)!,
     });
   }
 }

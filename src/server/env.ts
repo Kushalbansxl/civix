@@ -20,6 +20,12 @@ const serverEnvSchema = z
     CLOUDINARY_API_KEY: z.string().optional(),
     CLOUDINARY_API_SECRET: z.string().optional(),
 
+    // The public demo site (see src/lib/demo.ts). Anything but "true" is off.
+    DEMO_MODE: z
+      .string()
+      .optional()
+      .transform((value) => value === "true"),
+
     // Sent to OpenStreetMap Nominatim, whose usage policy requires an
     // identifying User-Agent. Put a contact URL or address in production.
     GEOCODER_USER_AGENT: z.string().default("Civix/0.1 (development)"),

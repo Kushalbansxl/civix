@@ -2,9 +2,11 @@ import "server-only";
 import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { changePasswordSchema, type ChangePasswordInput } from "@/lib/validations/auth";
+import { isDemoAccount } from "@/lib/demo";
 import { auth } from "@/server/auth/auth";
 import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
+import { env } from "@/server/env";
 import { badRequest, validationError } from "@/server/errors";
 import { enforceRateLimit } from "@/server/rate-limit";
 
@@ -16,6 +18,9 @@ import { enforceRateLimit } from "@/server/rate-limit";
  * asked again, never let in with the temporary password.
  */
 export async function changeOwnPassword(user: CurrentUser, rawInput: ChangePasswordInput): Promise<void> {
+  if (env.DEMO_MODE && isDemoAccount(user.email)) {
+    throw badRequest("The shared demo accounts keep their password, so everyone can use them.");
+  }
   const parsed = changePasswordSchema.safeParse(rawInput);
   if (!parsed.success) throw validationError(parsed.error);
   await enforceRateLimit("passwordChange", user.id);

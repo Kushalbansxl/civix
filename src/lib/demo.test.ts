@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { maySeedDemoData } from "./demo";
+import { DEMO_ACCOUNTS, isDemoAccount, maySeedDemoData } from "./demo";
 
 const LOCAL = "postgresql://me@localhost:5432/roadeport_dev?schema=public";
-const LIVE = "postgresql://user:secret@ep-example.neon.tech/civix?sslmode=require";
+const LIVE =
+  "postgresql://user:secret@ep-example.neon.tech/civix?sslmode=require";
 
 describe("maySeedDemoData", () => {
   test("allows the database on this computer", () => {
@@ -11,19 +12,41 @@ describe("maySeedDemoData", () => {
 
   test("never puts demo accounts on a live database by accident", () => {
     expect(maySeedDemoData({ DATABASE_URL: LIVE })).toBe(false);
-    expect(maySeedDemoData({ DATABASE_URL: LIVE, DEMO_MODE: "false" })).toBe(false);
+    expect(maySeedDemoData({ DATABASE_URL: LIVE, DEMO_MODE: "false" })).toBe(
+      false,
+    );
   });
 
   test("allows a live database when DEMO_MODE is on", () => {
-    expect(maySeedDemoData({ DATABASE_URL: LIVE, DEMO_MODE: "true" })).toBe(true);
+    expect(maySeedDemoData({ DATABASE_URL: LIVE, DEMO_MODE: "true" })).toBe(
+      true,
+    );
   });
 
   test("isn't fooled by 'localhost' elsewhere in the address", () => {
-    expect(maySeedDemoData({ DATABASE_URL: "postgresql://localhost:x@evil.example/localhost" })).toBe(false);
+    expect(
+      maySeedDemoData({
+        DATABASE_URL: "postgresql://localhost:x@evil.example/localhost",
+      }),
+    ).toBe(false);
   });
 
   test("says no when the address is missing or unreadable", () => {
     expect(maySeedDemoData({})).toBe(false);
     expect(maySeedDemoData({ DATABASE_URL: "nonsense" })).toBe(false);
+  });
+});
+
+describe("isDemoAccount", () => {
+  test("the shared admin is a demo account", () => {
+    expect(isDemoAccount(DEMO_ACCOUNTS.ADMIN)).toBe(true);
+  });
+
+  test("it still counts when written in CAPITALS", () => {
+    expect(isDemoAccount(DEMO_ACCOUNTS.ADMIN.toUpperCase())).toBe(true);
+  });
+
+  test("a visitor's own account is NOT one", () => {
+    expect(isDemoAccount("hehe@example.com")).toBe(false);
   });
 });

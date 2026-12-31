@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DemoBanner } from "./demo-banner";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
@@ -6,6 +7,7 @@ import { SiteHeader } from "./site-header";
 export function SiteShell({ children }: { children: ReactNode }) {
   return (
     <>
+      <DemoBanner />
       <SiteHeader />
       <div className="flex flex-1 flex-col">{children}</div>
       <SiteFooter />

@@ -4,6 +4,7 @@ import { hashPassword } from "better-auth/crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { Role } from "@/generated/prisma/enums";
 import { hasPermission } from "@/lib/auth/permissions";
+import { isDemoAccount } from "@/lib/demo";
 import { temporaryPassword } from "@/lib/auth/temporary-password";
 import {
   createStaffSchema,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/validations/staff";
 import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
+import { env } from "@/server/env";
 import { badRequest, forbidden, notFound, validationError } from "@/server/errors";
 import { enforceRateLimit } from "@/server/rate-limit";
 
@@ -108,6 +110,9 @@ export async function handOverAccount(admin: CurrentUser, rawInput: HandOverInpu
     select: { id: true, email: true },
   });
   if (!target) throw notFound("Account not found.");
+  if (env.DEMO_MODE && isDemoAccount(target.email)) {
+    throw badRequest("The shared demo accounts can't be handed over. Create an account first and try it with that one.");
+  }
 
   const password = temporaryPassword();
   const passwordHash = await hashPassword(password);
