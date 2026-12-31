@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CircleCheckBig, ClipboardCheck, Construction, HardHat, Siren } from "lucide-react";
-import { StatCard } from "@/components/admin/stat-card";
+import { StatCard } from "@/components/shared/stat-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ROLE_LABELS } from "@/lib/constants";
