@@ -1,9 +1,10 @@
 import "server-only";
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { Role } from "@/generated/prisma/enums";
 import { hasPermission } from "@/lib/auth/permissions";
+import { temporaryPassword } from "@/lib/auth/temporary-password";
 import {
   createStaffSchema,
   handOverSchema,
@@ -14,14 +15,6 @@ import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { badRequest, forbidden, notFound, validationError } from "@/server/errors";
 import { enforceRateLimit } from "@/server/rate-limit";
-
-// No 0/O or 1/l/I: someone may have to read this aloud or copy it by hand.
-const PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-
-/** 16 random characters from the crypto generator (Math.random is guessable). */
-function temporaryPassword(): string {
-  return Array.from({ length: 16 }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join("");
-}
 
 /**
  * These functions hand out power, so they check the permission themselves as

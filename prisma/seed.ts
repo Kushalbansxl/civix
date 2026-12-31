@@ -1,6 +1,6 @@
 /**
  * Seeds reference data the app needs to run (issue categories,
- * jurisdictions, departments) and, outside production, demo accounts and
+ * jurisdictions, departments) and, where maySeedDemoData() allows it, demo accounts and
  * demo road issues (see seed-demo-issues.ts).
  * Safe to run repeatedly (upserts).
  *
@@ -12,6 +12,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { hashPassword } from "better-auth/crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { Role } from "../src/generated/prisma/enums";
+import { maySeedDemoData } from "../src/lib/demo";
 import { seedDemoIssues } from "./seed-demo-issues";
 
 const db = new PrismaClient({
@@ -44,7 +45,7 @@ const jurisdictions = [
   },
 ];
 
-// Local development only. Override the password with SEED_DEMO_PASSWORD.
+// Public knowledge: never on a real site (see src/lib/demo.ts). Override the password with SEED_DEMO_PASSWORD.
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? "civix-demo-123";
 const demoUsers = [
   { name: "Asha Citizen", email: "citizen@civix.dev", role: Role.CITIZEN },
@@ -141,8 +142,8 @@ async function main() {
     `Seeded ${categoryCount} categories, ${jurisdictionCount} jurisdictions, ${departmentCount} departments.`,
   );
 
-  if (process.env.NODE_ENV === "production") {
-    console.log("Skipping demo users and issues in production.");
+  if (!maySeedDemoData({ DATABASE_URL: process.env.DATABASE_URL, DEMO_MODE: process.env.DEMO_MODE })) {
+    console.log("Not a local database, and DEMO_MODE is off: skipping the demo accounts and reports.");
   } else {
     const ids = await seedDemoUsers();
     await seedDemoIssues(db, {

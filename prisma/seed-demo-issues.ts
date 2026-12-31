@@ -1,6 +1,6 @@
 /**
- * Demo road issues for LOCAL DEVELOPMENT ONLY (called from seed.ts, never in
- * production). They give Explore, filters, sorting and pagination something
+ * Demo road issues for development and the public demo site, never for a
+ * real one (seed.ts asks maySeedDemoData() first). They give Explore, filters, sorting and pagination something
  * realistic to show before the official workflow exists.
  *
  * Every issue gets a consistent history, exactly as if officials had handled
