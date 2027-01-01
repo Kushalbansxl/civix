@@ -5,6 +5,8 @@ manholes and waterlogging, with a photo and the exact place on a map. Reports
 like these often disappear after they are sent. On Civix, everyone can follow
 each step in public, from the first photo to the finished repair.
 
+**[Try the live demo](https://civix-eta.vercel.app/demo)** as a citizen, official or admin. No account needed.
+
 > **Civix is a portfolio project.** The reports are examples, and it isn't
 > connected to any real authority.
 
