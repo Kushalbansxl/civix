@@ -85,6 +85,7 @@ The seed adds 24 example reports and demo accounts to a local database. With
 | `npm run db:migrate` | Create + apply a migration from schema changes (dev) |
 | `npm run db:deploy` | Apply committed migrations (production) |
 | `npm run db:seed` | Add categories and departments, plus demo data where it is allowed |
+| `npm run live:migrate` / `npm run live:seed` | The same for the live database, whose address is in `.env.live` (never committed) |
 | `npm run admin:create -- you@example.com "Head Office"` | Create the first admin of a new site |
 | `npm run db:studio` | Open Prisma Studio |
 | `npm run db:reset` | Drop, re-migrate and re-seed the dev database |
