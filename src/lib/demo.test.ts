@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEMO_ACCOUNTS, isDemoAccount, maySeedDemoData } from "./demo";
+import { DEMO_ACCOUNTS, isDemoAccount, mayResetDemo, maySeedDemoData } from "./demo";
 
 const LOCAL = "postgresql://me@localhost:5432/roadeport_dev?schema=public";
 const LIVE =
@@ -48,5 +48,23 @@ describe("isDemoAccount", () => {
 
   test("a visitor's own account is NOT one", () => {
     expect(isDemoAccount("hehe@example.com")).toBe(false);
+  });
+});
+
+describe("mayResetDemo", () => {
+  test("A: resets the demo site", () => {
+    expect(mayResetDemo({ demoMode: true, hasDemoAdmin: true })).toBe(true);
+  });
+
+  test("B: stops on a real site that got the demo's settings by mistake", () => {
+    expect(mayResetDemo({ demoMode: true, hasDemoAdmin: false })).toBe(false);
+  });
+
+  test("C: stops when demo mode is off, even if the demo admin exists", () => {
+    expect(mayResetDemo({ demoMode: false, hasDemoAdmin: true })).toBe(false);
+  });
+
+  test("D: stops on a normal real site", () => {
+    expect(mayResetDemo({ demoMode: false, hasDemoAdmin: false })).toBe(false);
   });
 });

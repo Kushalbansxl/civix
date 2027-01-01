@@ -42,3 +42,14 @@ export function maySeedDemoData(environment: { DATABASE_URL?: string; DEMO_MODE?
     return false; // unreadable address: the safe answer
   }
 }
+
+/**
+ * Whether the nightly reset may delete EVERYTHING in this database. That
+ * can't be undone, so two independent checks must both say yes:
+ *  - the setting: DEMO_MODE is on
+ *  - the data: the shared demo admin exists, which only demo databases have
+ * If the demo's settings are ever copied to a real site, the data still says no.
+ */
+export function mayResetDemo(site: { demoMode: boolean; hasDemoAdmin: boolean }): boolean {
+  return site.demoMode && site.hasDemoAdmin;
+}
