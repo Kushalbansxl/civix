@@ -76,3 +76,10 @@ issue, its photos, the first status-timeline entry and the reporter's follow.
 - Auth: none. Returns only verified reports that still need repair.
 - `200` → `{ pins, truncated }`. At most 500 pins, most urgent first;
   `truncated` is true when more exist.
+
+## Demo site
+
+### `GET /api/cron/reset-demo` — nightly reset, called by Vercel Cron
+Needs `Authorization: Bearer <CRON_SECRET>`, otherwise `401`. Deletes everything
+and adds the demo data again, in one transaction. Answers `403` and deletes
+nothing unless `DEMO_MODE` is on **and** the shared demo admin exists.
