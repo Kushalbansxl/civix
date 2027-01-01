@@ -8,6 +8,7 @@ import { ADMIN_ISSUES_PAGE_SIZE, type AdminIssuesQuery } from "@/lib/validations
 import { changeStatusSchema, type ChangeStatusInput } from "@/lib/validations/review";
 import type { CurrentUser } from "@/server/auth/session";
 import { db } from "@/server/db";
+import { env } from "@/server/env";
 import { formatReference } from "@/lib/issues/format";
 import { badRequest, conflict, notFound, validationError } from "@/server/errors";
 import { statusChangeText } from "@/server/notifications/messages";
@@ -195,7 +196,12 @@ export async function getIssueForReview(issueId: string, reviewer: CurrentUser) 
 
   return {
     issue: found.issue,
-    reporter: reporter.createdBy,
+    // On the demo site ANYONE can be the official, so visitors who registered
+    // with a real address stay hidden (Decision C trusts officials, not strangers).
+    reporter:
+      env.DEMO_MODE && !reporter.createdBy.email.endsWith("@civix.dev")
+        ? { name: "A demo visitor", email: "Hidden on the demo site" }
+        : reporter.createdBy,
     assignedDepartmentId: reporter.assignedDepartmentId,
     departments,
   };

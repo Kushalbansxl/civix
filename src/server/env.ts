@@ -20,6 +20,16 @@ const serverEnvSchema = z
     CLOUDINARY_API_KEY: z.string().optional(),
     CLOUDINARY_API_SECRET: z.string().optional(),
 
+    // The public demo site (see src/lib/demo.ts). Anything but "true" is off.
+    DEMO_MODE: z
+      .string()
+      .optional()
+      .transform((value) => value === "true"),
+
+    // Proves that a request to /api/cron/* comes from the scheduler. Without
+    // it, those routes refuse everyone.
+    CRON_SECRET: z.string().min(32, "CRON_SECRET must be at least 32 characters").optional(),
+
     // Sent to OpenStreetMap Nominatim, whose usage policy requires an
     // identifying User-Agent. Put a contact URL or address in production.
     GEOCODER_USER_AGENT: z.string().default("Civix/0.1 (development)"),

@@ -1,14 +1,18 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { Role } from "@/generated/prisma/enums";
+import { isDemoAccount } from "@/lib/demo";
 import { nameSchema, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/validations/auth";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 
 const ONE_DAY = 60 * 60 * 24;
+
+/** The only auth endpoints a shared demo account may use. */
+const DEMO_ACCOUNT_PATHS = new Set(["/get-session", "/sign-in/email", "/sign-up/email", "/sign-out"]);
 
 export const auth = betterAuth({
   appName: "Civix",
@@ -74,6 +78,16 @@ export const auth = betterAuth({
     // Better Auth validates email/password itself; we add our own rules
     // for the display name so the server never trusts the form.
     before: createAuthMiddleware(async (ctx) => {
+      // Demo site: strangers share these accounts, so no changing the password
+      // or name, no signing others out, and no reading /list-sessions, which
+      // would show every other visitor's IP address.
+      if (env.DEMO_MODE && !DEMO_ACCOUNT_PATHS.has(ctx.path)) {
+        const session = await getSessionFromCtx(ctx);
+        if (session && isDemoAccount(session.user.email)) {
+          throw new APIError("FORBIDDEN", { message: "Not available for the shared demo accounts." });
+        }
+      }
+
       if (ctx.path !== "/sign-up/email") return;
       const result = nameSchema.safeParse(ctx.body?.name);
       if (!result.success) {

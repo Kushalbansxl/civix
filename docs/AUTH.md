@@ -43,11 +43,16 @@ re-render on every client navigation.
 | OFFICIAL | Admin promotes + adds to a department | Review issues in their jurisdiction |
 | ADMIN | Seed / another admin | Everything, incl. users, departments, categories, audit log |
 
-## Demo accounts (development only)
+## Demo accounts
 `npm run db:seed` creates `citizen@civix.dev`, `official.pune@civix.dev`
-(Pune → Road Department) and `admin@civix.dev`. The password is the
-`SEED_DEMO_PASSWORD` env var, or the default in `prisma/seed.ts`. Demo users are
-never seeded when `NODE_ENV=production`.
+(Pune → Road Department) and `admin@civix.dev`. Their password is public
+(`src/lib/demo.ts`), so they are only added to a database on the same computer,
+or anywhere when `DEMO_MODE="true"`. Never set that for a real site.
+
+With demo mode on, `/demo` signs visitors in with one click. Strangers share
+these accounts, so they can't change the password or name, end or list
+sessions, or be handed over. Officials don't see the details of visitors who
+registered with their own address.
 
 ## Known trade-off
 With Next.js Cache Components, the dev server reports the session read as

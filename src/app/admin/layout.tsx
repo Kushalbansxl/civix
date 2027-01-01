@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { DemoBanner } from "@/components/layout/demo-banner";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { UserMenu } from "@/components/layout/user-menu";
@@ -16,6 +17,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
     <SidebarProvider>
       <AdminSidebar />
       <SidebarInset className="bg-background">
+        <DemoBanner />
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-surface/90 px-4 backdrop-blur">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />

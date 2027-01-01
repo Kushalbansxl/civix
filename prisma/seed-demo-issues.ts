@@ -1,7 +1,7 @@
 /**
- * Demo road issues for LOCAL DEVELOPMENT ONLY (called from seed.ts, never in
- * production). They give Explore, filters, sorting and pagination something
- * realistic to show before the official workflow exists.
+ * Demo road issues for development and the public demo site, never for a
+ * real one (the callers of seedDemoData() check that first). They give
+ * Explore, the map, filters and the dashboards something realistic to show.
  *
  * Every issue gets a consistent history, exactly as if officials had handled
  * it: a timeline row per status change, a priority change, a department
@@ -12,7 +12,7 @@
  *
  * Safe to run repeatedly: an issue whose title already exists is skipped.
  */
-import type { PrismaClient } from "../src/generated/prisma/client";
+import type { Prisma } from "../src/generated/prisma/client";
 import { IssueStatus, Priority, RejectionReason } from "../src/generated/prisma/enums";
 
 type Place = { city: "Pune" | "Bengaluru"; locality: string; landmark: string; lat: number; lng: number };
@@ -82,7 +82,7 @@ const HOUR = 60 * 60 * 1000;
 
 type DemoUsers = { citizenIds: string[]; puneOfficialId: string; adminId: string };
 
-export async function seedDemoIssues(db: PrismaClient, users: DemoUsers) {
+export async function seedDemoIssues(db: Prisma.TransactionClient, users: DemoUsers) {
   const [categories, jurisdictions] = await Promise.all([
     db.issueCategory.findMany({ select: { id: true, slug: true } }),
     db.jurisdiction.findMany({ select: { id: true, city: true, departments: { select: { id: true }, take: 1 } } }),
