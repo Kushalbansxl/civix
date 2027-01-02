@@ -1,4 +1,5 @@
 import "server-only";
+import { Role } from "@/generated/prisma/enums";
 import { DEMO_ACCOUNTS, mayResetDemo } from "@/lib/demo";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
@@ -15,7 +16,10 @@ import { seedDemoData, seedReferenceData } from "../../../prisma/seed-data";
 export async function resetDemo() {
   const photos = await db.$transaction(
     async (tx) => {
-      const demoAdmin = await tx.user.findUnique({ where: { email: DEMO_ACCOUNTS.ADMIN }, select: { id: true } });
+      const demoAdmin = await tx.user.findUnique({
+        where: { email: DEMO_ACCOUNTS.ADMIN, role: Role.ADMIN }, // the address alone proves nothing
+        select: { id: true },
+      });
       if (!mayResetDemo({ demoMode: env.DEMO_MODE, hasDemoAdmin: demoAdmin !== null })) {
         throw forbidden("This isn't a demo site. Nothing was deleted.");
       }
