@@ -15,6 +15,16 @@ export const nameSchema = z
 
 export const emailSchema = z.email("Enter a valid email address").trim().toLowerCase();
 
+/** The code we send by email. */
+export const CODE_LENGTH = 6;
+export const CODE_MINUTES = 10;
+
+// Spaces are removed: people copy "123 456" or a trailing space.
+export const codeSchema = z
+  .string()
+  .transform((value) => value.replace(/\s/g, ""))
+  .pipe(z.string().regex(/^\d{6}$/, `Enter the ${CODE_LENGTH} digits from the email`));
+
 export const signInSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Enter your password"),
@@ -54,6 +64,25 @@ export const changePasswordSchema = z
     path: ["newPassword"],
   });
 
+export const confirmEmailSchema = z.object({ code: codeSchema });
+
+export const requestCodeSchema = z.object({ email: emailSchema });
+
+export const resetPasswordSchema = z
+  .object({
+    code: codeSchema,
+    newPassword: z
+      .string()
+      .min(PASSWORD_MIN, `Password must be at least ${PASSWORD_MIN} characters`)
+      .max(PASSWORD_MAX, `Password must be at most ${PASSWORD_MAX} characters`),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type SignInInput = z.infer<typeof signInSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;

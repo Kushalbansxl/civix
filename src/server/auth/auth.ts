@@ -3,9 +3,17 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { after } from "next/server";
 import { Role } from "@/generated/prisma/enums";
 import { isDemoAccount } from "@/lib/demo";
 import { nameSchema, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/validations/auth";
+import {
+  DISABLED_CODE_PATHS,
+  emailCodes,
+  guardEmailCode,
+  REQUEST_CODE_PATH,
+  USE_CODE_PATH,
+} from "@/server/auth/email-codes";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 
@@ -24,7 +32,31 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: PASSWORD_MIN,
     maxPasswordLength: PASSWORD_MAX,
-    autoSignIn: true, // sign the user in right after registration
+    autoSignIn: true, // right after registration, if no confirmation is needed
+    requireEmailVerification: env.EMAIL_ENABLED,
+    revokeSessionsOnPasswordReset: true, // whoever knew the old password is out
+  },
+
+  socialProviders: env.GOOGLE_ENABLED
+    ? {
+        google: {
+          clientId: env.GOOGLE_CLIENT_ID!,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+          prompt: "select_account", // on a shared computer, never just take the last account
+          mapProfileToUser: (profile) => ({
+            // Google's names don't have to follow our rules.
+            name: nameSchema.safeParse(profile.name).data ?? "Civix user",
+            image: undefined, // we don't need the profile picture, so we don't store it
+          }),
+        },
+      }
+    : undefined,
+
+  account: {
+    updateAccountOnSignIn: false, // nothing to update: we keep no Google tokens (see below)
+    // Better Auth only connects Google to an existing account whose email is
+    // VERIFIED. Otherwise someone could register with a stranger's address
+    // and wait until that person signs in with Google. Don't loosen this.
   },
 
   user: {
@@ -63,6 +95,16 @@ export const auth = betterAuth({
     updateAge: ONE_DAY, // slide expiry at most once a day
   },
 
+  disabledPaths: DISABLED_CODE_PATHS,
+
+  // Send emails AFTER answering. Waiting for Gmail only when an account exists
+  // would reveal, by the response time, which addresses have one.
+  advanced: { backgroundTasks: { handler: (promise) => after(promise) } },
+
+  // Where a failed Google sign-in lands if we no longer know its origin, e.g.
+  // after waiting too long. The login page explains the `?error=` code.
+  onAPIError: { errorURL: `${env.BETTER_AUTH_URL}/login` },
+
   rateLimit: {
     enabled: true,
     storage: "database",
@@ -88,7 +130,13 @@ export const auth = betterAuth({
         }
       }
 
-      if (ctx.path !== "/sign-up/email") return;
+      if (ctx.path === REQUEST_CODE_PATH || ctx.path === USE_CODE_PATH) {
+        await guardEmailCode(ctx.path, ctx.body?.email);
+        return;
+      }
+
+      const setsName = ctx.path === "/sign-up/email" || (ctx.path === "/update-user" && ctx.body?.name !== undefined);
+      if (!setsName) return;
       const result = nameSchema.safeParse(ctx.body?.name);
       if (!result.success) {
         throw new APIError("BAD_REQUEST", {
@@ -100,6 +148,25 @@ export const auth = betterAuth({
   },
 
   databaseHooks: {
+    account: {
+      create: {
+        before: async (account) => {
+          if (account.providerId === "credential") return;
+          // Staff accounts are handed over from person to person. A connected
+          // Google account would still let the previous person in.
+          const user = await db.user.findUnique({ where: { id: account.userId }, select: { role: true } });
+          if (user && user.role !== Role.CITIZEN) {
+            throw new APIError("FORBIDDEN", {
+              code: "STAFF_USES_PASSWORD",
+              message: "Official accounts sign in with their password.",
+            });
+          }
+          // We only use Google to learn who is signing in. Its tokens could
+          // open more than that, so they never reach our database.
+          return { data: { ...account, accessToken: null, refreshToken: null, idToken: null } };
+        },
+      },
+    },
     session: {
       create: {
         // Block sign-in for deactivated accounts.
@@ -110,6 +177,7 @@ export const auth = betterAuth({
           });
           if (user?.deactivatedAt) {
             throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_DEACTIVATED", // without a code, Google sign-in shows raw JSON
               message: "This account has been deactivated.",
             });
           }
@@ -119,7 +187,7 @@ export const auth = betterAuth({
   },
 
   // Must be last: lets server actions that call auth.api set cookies.
-  plugins: [nextCookies()],
+  plugins: [...(env.EMAIL_ENABLED ? [emailCodes()] : []), nextCookies()],
 });
 
 export type Auth = typeof auth;

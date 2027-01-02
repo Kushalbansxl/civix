@@ -61,6 +61,7 @@ export async function createStaffAccount(admin: CurrentUser, rawInput: CreateSta
           name: input.name,
           email: input.email,
           role: input.role,
+          emailVerified: true, // the admin vouches for the address
           mustChangePassword: true, // the admin knows this password
           // The same "credential" row Better Auth writes at sign-up.
           accounts: { create: { id: randomUUID(), accountId: userId, providerId: "credential", password: passwordHash } },

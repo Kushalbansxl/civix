@@ -36,6 +36,7 @@ async function main() {
       name: name.data,
       email: email.data,
       role: Role.ADMIN,
+      emailVerified: true,
       mustChangePassword: true,
       accounts: {
         create: { id: randomUUID(), accountId: id, providerId: "credential", password: await hashPassword(password) },

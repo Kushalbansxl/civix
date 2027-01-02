@@ -12,7 +12,7 @@ export default function LoginPage() {
   // The form reads `?next=` (request data), so it streams behind Suspense.
   return (
     <Suspense fallback={<AuthFormSkeleton fields={2} />}>
-      <LoginForm />
+      <LoginForm googleEnabled={env.GOOGLE_ENABLED} emailEnabled={env.EMAIL_ENABLED} />
       {env.DEMO_MODE && (
         <Button asChild variant="outline" size="lg" className="mt-3 w-full">
           <Link href="/demo">Try the demo without an account</Link>
