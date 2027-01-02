@@ -76,6 +76,17 @@ prerender a static shell and stream the signed-in parts. Revisit with
   don't reveal who has an account. Officials are told to contact an admin.
 - A production site refuses to start without email settings, except the demo.
 
+## Deleting an account
+- Citizens delete their own account on `/profile` (`src/server/services/account.ts`).
+  They type their password; people who only use Google must have signed in within
+  the last 10 minutes.
+- The `users` row stays as an empty shell, because reports and comments need an
+  author. Name, email, password, Google link, sessions, follows, notifications
+  and upvotes are erased in one transaction.
+- Official accounts can't be deleted this way: they belong to a position.
+- `/privacy` describes what the code does. Update it when you store something new
+  or send data to another company.
+
 ## Official and admin accounts
 
 - Admins create them (`src/server/services/staff.ts`). An account belongs to a

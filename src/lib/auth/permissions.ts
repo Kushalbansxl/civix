@@ -13,6 +13,7 @@ import { Role } from "@/generated/prisma/enums";
 export const PERMISSIONS = {
   "issue:create": [Role.CITIZEN, Role.OFFICIAL, Role.ADMIN],
   "issue:engage": [Role.CITIZEN, Role.OFFICIAL, Role.ADMIN], // vote, comment, follow
+  "account:delete": [Role.CITIZEN], // official accounts belong to a position
   "dashboard:access": [Role.OFFICIAL, Role.ADMIN],
   "issue:review": [Role.OFFICIAL, Role.ADMIN], // verify, reject, status, priority, assign
   "issue:review-any-jurisdiction": [Role.ADMIN],

@@ -82,6 +82,15 @@ export const resetPasswordSchema = z
     path: ["confirmPassword"],
   });
 
+/** What people without a password type to delete their account. */
+export const DELETE_WORD = "DELETE";
+
+/** `confirmation` is the password, or DELETE_WORD for people without one. */
+export const deleteAccountSchema = z.object({
+  confirmation: z.string().min(1, "Please fill this in").max(PASSWORD_MAX),
+});
+
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type SignInInput = z.infer<typeof signInSchema>;

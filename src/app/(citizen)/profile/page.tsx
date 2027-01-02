@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { DeleteAccount } from "@/components/account/delete-account";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { ROLE_LABELS } from "@/lib/constants";
 
 import {requireUser } from "@/server/auth/session";
+import { hasPassword, mayDeleteAccount } from "@/server/services/account";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -30,6 +32,8 @@ export default async function ProfilePage() {
           </dl>
         </CardContent>
       </Card>
+
+      {mayDeleteAccount(user) && <DeleteAccount hasPassword={await hasPassword(user.id)} />}
     </div>
   );
 }
