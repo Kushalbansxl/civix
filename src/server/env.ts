@@ -30,6 +30,14 @@ const serverEnvSchema = z
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
 
+    // The Gmail account that sends email codes. The app password is shown by
+    // Google in groups of four; the spaces don't belong to it.
+    GMAIL_USER: z.string().optional(),
+    GMAIL_APP_PASSWORD: z
+      .string()
+      .optional()
+      .transform((value) => value?.replaceAll(" ", "")),
+
     // Proves that a request to /api/cron/* comes from the scheduler. Without
     // it, those routes refuse everyone.
     CRON_SECRET: z.string().min(32, "CRON_SECRET must be at least 32 characters").optional(),
@@ -46,6 +54,22 @@ const serverEnvSchema = z
         code: "custom",
         path: ["STORAGE_DRIVER"],
         message: 'Set STORAGE_DRIVER explicitly in production ("cloudinary" on Vercel).',
+      });
+    }
+    if (Boolean(value.GMAIL_USER) !== Boolean(value.GMAIL_APP_PASSWORD)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GMAIL_USER"],
+        message: "Set both GMAIL_USER and GMAIL_APP_PASSWORD, or neither.",
+      });
+    }
+    // Without email, nobody has to confirm their address. Fine for the demo
+    // and on your own computer, but a real site must not end up there silently.
+    if (!value.GMAIL_USER && value.NODE_ENV === "production" && !value.DEMO_MODE) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GMAIL_USER"],
+        message: "A real site must confirm email addresses: set GMAIL_USER and GMAIL_APP_PASSWORD.",
       });
     }
     if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
@@ -72,5 +96,6 @@ if (!parsed.success) {
 export const env = {
   ...parsed.data,
   STORAGE_DRIVER: parsed.data.STORAGE_DRIVER ?? "local",
+  EMAIL_ENABLED: Boolean(parsed.data.GMAIL_USER),
   GOOGLE_ENABLED: Boolean(parsed.data.GOOGLE_CLIENT_ID),
 };

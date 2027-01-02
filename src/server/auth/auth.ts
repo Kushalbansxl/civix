@@ -3,9 +3,17 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { after } from "next/server";
 import { Role } from "@/generated/prisma/enums";
 import { isDemoAccount } from "@/lib/demo";
 import { nameSchema, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/validations/auth";
+import {
+  DISABLED_CODE_PATHS,
+  emailCodes,
+  guardEmailCode,
+  REQUEST_CODE_PATH,
+  USE_CODE_PATH,
+} from "@/server/auth/email-codes";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 
@@ -24,7 +32,9 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: PASSWORD_MIN,
     maxPasswordLength: PASSWORD_MAX,
-    autoSignIn: true, // sign the user in right after registration
+    autoSignIn: true, // right after registration, if no confirmation is needed
+    requireEmailVerification: env.EMAIL_ENABLED,
+    revokeSessionsOnPasswordReset: true, // whoever knew the old password is out
   },
 
   socialProviders: env.GOOGLE_ENABLED
@@ -85,6 +95,12 @@ export const auth = betterAuth({
     updateAge: ONE_DAY, // slide expiry at most once a day
   },
 
+  disabledPaths: DISABLED_CODE_PATHS,
+
+  // Send emails AFTER answering. Waiting for Gmail only when an account exists
+  // would reveal, by the response time, which addresses have one.
+  advanced: { backgroundTasks: { handler: (promise) => after(promise) } },
+
   // Where a failed Google sign-in lands if we no longer know its origin, e.g.
   // after waiting too long. The login page explains the `?error=` code.
   onAPIError: { errorURL: `${env.BETTER_AUTH_URL}/login` },
@@ -114,7 +130,13 @@ export const auth = betterAuth({
         }
       }
 
-      if (ctx.path !== "/sign-up/email") return;
+      if (ctx.path === REQUEST_CODE_PATH || ctx.path === USE_CODE_PATH) {
+        await guardEmailCode(ctx.path, ctx.body?.email);
+        return;
+      }
+
+      const setsName = ctx.path === "/sign-up/email" || (ctx.path === "/update-user" && ctx.body?.name !== undefined);
+      if (!setsName) return;
       const result = nameSchema.safeParse(ctx.body?.name);
       if (!result.success) {
         throw new APIError("BAD_REQUEST", {
@@ -165,7 +187,7 @@ export const auth = betterAuth({
   },
 
   // Must be last: lets server actions that call auth.api set cookies.
-  plugins: [nextCookies()],
+  plugins: [...(env.EMAIL_ENABLED ? [emailCodes()] : []), nextCookies()],
 });
 
 export type Auth = typeof auth;

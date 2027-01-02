@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AlertCircle } from "lucide-react";
+import { ConfirmEmail } from "@/components/auth/confirm-email";
 import { GoogleSignIn } from "@/components/auth/google-sign-in";
 import { TextField } from "@/components/forms/text-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,6 +27,7 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [errors, setErrors] = useState<FieldErrors<SignUpInput>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState<{ name: string; email: string; password: string } | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,9 +43,17 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
 
     // No role is sent: the server assigns CITIZEN and ignores any role field.
     const { name, email, password } = parsed.data;
-    const { error } = await signUp.email({ name, email, password });
+    const { data, error } = await signUp.email({ name, email, password });
     if (error) {
       setFormError(authErrorMessage(error));
+      setPending(false);
+      return;
+    }
+
+    // No session yet: the address has to be confirmed first. The server answers
+    // the same way if the address already has an account.
+    if (!data.token) {
+      setUnconfirmed({ name, email, password });
       setPending(false);
       return;
     }
@@ -51,6 +61,8 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
     router.replace(next ?? "/dashboard");
     router.refresh();
   }
+
+  if (unconfirmed) return <ConfirmEmail {...unconfirmed} next={next} onBack={() => setUnconfirmed(null)} />;
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-6">

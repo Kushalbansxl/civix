@@ -61,6 +61,21 @@ changes and deactivation take effect on the very next request. Pages still
 prerender a static shell and stream the signed-in parts. Revisit with
 `"use cache: private"` if navigation latency becomes noticeable.
 
+## Google and email codes
+- **Google** (`GOOGLE_CLIENT_ID`) is an extra way in for citizens. It is only
+  connected to an existing account whose email is confirmed. Official accounts
+  always use a password, because they are handed over from person to person.
+  Google's tokens and profile pictures are not stored.
+- **Email codes** (`GMAIL_USER`) confirm new addresses and replace forgotten
+  passwords (`src/server/auth/email-codes.ts`). There is one kind of code, and
+  using it always SETS the password. So if an attacker registers someone else's
+  address first, the real owner's password wins.
+- A code has 6 digits, works for 10 minutes and 3 attempts, and is stored hashed.
+  Each mailbox gets at most 5 per hour.
+- Registering and "Forgot password" answer the same for every address, so they
+  don't reveal who has an account. Officials are told to contact an admin.
+- A production site refuses to start without email settings, except the demo.
+
 ## Official and admin accounts
 
 - Admins create them (`src/server/services/staff.ts`). An account belongs to a
