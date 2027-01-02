@@ -17,6 +17,8 @@
     "db:reset": "prisma migrate reset",
     "live:migrate": "DOTENV_CONFIG_PATH=.env.live node --env-file=.env.live node_modules/prisma/build/index.js migrate deploy",
     "live:seed": "DOTENV_CONFIG_PATH=.env.live node --env-file=.env.live node_modules/prisma/build/index.js db seed",
+    "demo:migrate": "DOTENV_CONFIG_PATH=.env.demo node --env-file=.env.demo node_modules/prisma/build/index.js migrate deploy",
+    "demo:seed": "DOTENV_CONFIG_PATH=.env.demo node --env-file=.env.demo node_modules/prisma/build/index.js db seed",
     "admin:create": "tsx prisma/create-admin.ts",
     "test": "vitest run",
     "test:watch": "vitest"

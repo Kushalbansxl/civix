@@ -5,7 +5,7 @@ manholes and waterlogging, with a photo and the exact place on a map. Reports
 like these often disappear after they are sent. On Civix, everyone can follow
 each step in public, from the first photo to the finished repair.
 
-**[Try the live demo](https://civix-eta.vercel.app/demo)** as a citizen, official or admin. No account needed.
+**[Try the live demo](https://civix-demo.vercel.app/demo)** as a citizen, official or admin. No account needed.
 
 > **Civix is a portfolio project.** The reports are examples, and it isn't
 > connected to any real authority.
@@ -87,7 +87,8 @@ The seed adds 24 example reports and demo accounts to a local database. With
 | `npm run db:migrate` | Create + apply a migration from schema changes (dev) |
 | `npm run db:deploy` | Apply committed migrations (production) |
 | `npm run db:seed` | Add categories and departments, plus demo data where it is allowed |
-| `npm run live:migrate` / `npm run live:seed` | The same for the live database, whose address is in `.env.live` (never committed) |
+| `npm run live:migrate` / `npm run live:seed` | The same for the real site's database, whose address is in `.env.live` (never committed) |
+| `npm run demo:migrate` / `npm run demo:seed` | The same for the demo site's database, in `.env.demo` (never committed) |
 | `npm run admin:create -- you@example.com "Head Office"` | Create the first admin of a new site |
 | `npm run db:studio` | Open Prisma Studio |
 | `npm run db:reset` | Drop, re-migrate and re-seed the dev database |

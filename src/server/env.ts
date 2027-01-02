@@ -26,6 +26,9 @@ const serverEnvSchema = z
       .optional()
       .transform((value) => value === "true"),
 
+    // On the real site: the address of the separate demo site, for "Try the demo".
+    DEMO_URL: z.url({ protocol: /^https?$/ }).optional(),
+
     // "Continue with Google". Without both, the button isn't shown.
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),

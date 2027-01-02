@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { DEMO_ACCOUNTS, isDemoAccount, mayResetDemo, maySeedDemoData } from "./demo";
+import {
+  DEMO_ACCOUNTS,
+  demoPageUrl,
+  isDemoAccount,
+  mayResetDemo,
+  maySeedDemoData,
+} from "./demo";
 
 const LOCAL = "postgresql://me@localhost:5432/roadeport_dev?schema=public";
 const LIVE =
@@ -66,5 +72,28 @@ describe("mayResetDemo", () => {
 
   test("D: stops on a normal real site", () => {
     expect(mayResetDemo({ demoMode: false, hasDemoAdmin: false })).toBe(false);
+  });
+});
+
+describe("demoPageUrl", () => {
+  test("the demo site uses its own page", () => {
+    expect(demoPageUrl({ demoMode: true })).toBe("/demo");
+  });
+  test("the real site opens the demo's address", () => {
+  expect(
+    demoPageUrl({
+      demoMode: false,
+      demoUrl: "https://civix-demo.vercel.app",
+    }),
+ ).toBe("https://civix-demo.vercel.app/demo");
+});
+  // 2. real site without a demoUrl: what comes back?
+
+  test("the real site without a demoUrl gives null", () => {
+    expect(
+      demoPageUrl({
+        demoMode: false,
+      }),
+    ).toBe(null);
   });
 });

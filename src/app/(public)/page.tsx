@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Wrench,
 } from "lucide-react";
+import { TryDemoButton } from "@/components/auth/try-demo-button";
 import { PriorityBadge } from "@/components/issues/priority-badge";
 import { StatusBadge } from "@/components/issues/status-badge";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,9 @@ export default function HomePage() {
                   Explore reports <ArrowRight aria-hidden />
                 </Link>
               </Button>
+              <TryDemoButton size="lg" variant="ghost" className="h-11 px-5">
+                Try the demo
+              </TryDemoButton>
             </div>
           </div>
 
