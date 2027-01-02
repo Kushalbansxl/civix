@@ -4,22 +4,24 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AlertCircle } from "lucide-react";
+import { GoogleSignIn } from "@/components/auth/google-sign-in";
 import { TextField } from "@/components/forms/text-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { signIn } from "@/lib/auth-client";
-import { authErrorMessage } from "@/lib/auth/errors";
+import { authErrorMessage, googleErrorMessage } from "@/lib/auth/errors";
 import { homePathForRole } from "@/lib/auth/permissions";
 import { fieldErrorsFrom, type FieldErrors } from "@/lib/form";
 import { safeRedirectPath, signInSchema, type SignInInput } from "@/lib/validations/auth";
 
-export function LoginForm() {
+export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const router = useRouter();
-  const next = safeRedirectPath(useSearchParams().get("next"));
+  const searchParams = useSearchParams();
+  const next = safeRedirectPath(searchParams.get("next"));
   const [errors, setErrors] = useState<FieldErrors<SignInInput>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState(() => googleErrorMessage(searchParams.get("error")));
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -85,6 +87,8 @@ export function LoginForm() {
         {pending && <Spinner />}
         {pending ? "Signing in…" : "Sign in"}
       </Button>
+
+      {googleEnabled && <GoogleSignIn next={next} disabled={pending} onError={setFormError} />}
 
       <p className="text-center text-sm text-muted-foreground">
         New to Civix?{" "}

@@ -20,7 +20,7 @@ export default function RegisterPage() {
           .
         </p>
       )}
-      <RegisterForm />
+      <RegisterForm googleEnabled={env.GOOGLE_ENABLED} />
     </Suspense>
   );
 }

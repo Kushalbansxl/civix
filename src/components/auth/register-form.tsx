@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AlertCircle } from "lucide-react";
+import { GoogleSignIn } from "@/components/auth/google-sign-in";
 import { TextField } from "@/components/forms/text-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import {
   type SignUpInput,
 } from "@/lib/validations/auth";
 
-export function RegisterForm() {
+export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
   const router = useRouter();
   const next = safeRedirectPath(useSearchParams().get("next"));
   const [errors, setErrors] = useState<FieldErrors<SignUpInput>>({});
@@ -108,6 +109,8 @@ export function RegisterForm() {
         {pending && <Spinner />}
         {pending ? "Creating account…" : "Create account"}
       </Button>
+
+      {googleEnabled && <GoogleSignIn next={next} disabled={pending} onError={setFormError} />}
 
       <p className="text-center text-xs text-muted-foreground">
         Government officials: your account is set up by your platform administrator.

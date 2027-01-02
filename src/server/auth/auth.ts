@@ -27,6 +27,28 @@ export const auth = betterAuth({
     autoSignIn: true, // sign the user in right after registration
   },
 
+  socialProviders: env.GOOGLE_ENABLED
+    ? {
+        google: {
+          clientId: env.GOOGLE_CLIENT_ID!,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+          prompt: "select_account", // on a shared computer, never just take the last account
+          mapProfileToUser: (profile) => ({
+            // Google's names don't have to follow our rules.
+            name: nameSchema.safeParse(profile.name).data ?? "Civix user",
+            image: undefined, // we don't need the profile picture, so we don't store it
+          }),
+        },
+      }
+    : undefined,
+
+  account: {
+    updateAccountOnSignIn: false, // nothing to update: we keep no Google tokens (see below)
+    // Better Auth only connects Google to an existing account whose email is
+    // VERIFIED. Otherwise someone could register with a stranger's address
+    // and wait until that person signs in with Google. Don't loosen this.
+  },
+
   user: {
     additionalFields: {
       // `input: false` means the sign-up endpoint ignores any `role` the
@@ -62,6 +84,10 @@ export const auth = betterAuth({
     expiresIn: 7 * ONE_DAY,
     updateAge: ONE_DAY, // slide expiry at most once a day
   },
+
+  // Where a failed Google sign-in lands if we no longer know its origin, e.g.
+  // after waiting too long. The login page explains the `?error=` code.
+  onAPIError: { errorURL: `${env.BETTER_AUTH_URL}/login` },
 
   rateLimit: {
     enabled: true,
@@ -100,6 +126,25 @@ export const auth = betterAuth({
   },
 
   databaseHooks: {
+    account: {
+      create: {
+        before: async (account) => {
+          if (account.providerId === "credential") return;
+          // Staff accounts are handed over from person to person. A connected
+          // Google account would still let the previous person in.
+          const user = await db.user.findUnique({ where: { id: account.userId }, select: { role: true } });
+          if (user && user.role !== Role.CITIZEN) {
+            throw new APIError("FORBIDDEN", {
+              code: "STAFF_USES_PASSWORD",
+              message: "Official accounts sign in with their password.",
+            });
+          }
+          // We only use Google to learn who is signing in. Its tokens could
+          // open more than that, so they never reach our database.
+          return { data: { ...account, accessToken: null, refreshToken: null, idToken: null } };
+        },
+      },
+    },
     session: {
       create: {
         // Block sign-in for deactivated accounts.
@@ -110,6 +155,7 @@ export const auth = betterAuth({
           });
           if (user?.deactivatedAt) {
             throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_DEACTIVATED", // without a code, Google sign-in shows raw JSON
               message: "This account has been deactivated.",
             });
           }

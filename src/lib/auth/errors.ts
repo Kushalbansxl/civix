@@ -18,3 +18,24 @@ export function authErrorMessage(error: {
   if (error.status && error.status < 500 && error.message) return error.message;
   return "Something went wrong. Please try again.";
 }
+
+/**
+ * Message for the `?error=` code that Better Auth adds when a Google sign-in
+ * comes back without success. Only known codes get their own text: anyone can
+ * write anything into a link.
+ */
+export function googleErrorMessage(code: string | null): string | null {
+  switch (code) {
+    case null:
+    case "access_denied": // they pressed Cancel at Google
+      return null;
+    case "account_not_linked":
+      return "There is already an account with this email. Please sign in with your password.";
+    case "ACCOUNT_DEACTIVATED":
+      return "This account has been deactivated.";
+    case "STAFF_USES_PASSWORD":
+      return "Official accounts sign in with their password.";
+    default:
+      return "Signing in with Google didn't work. Please try again.";
+  }
+}

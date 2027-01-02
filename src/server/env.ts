@@ -26,6 +26,10 @@ const serverEnvSchema = z
       .optional()
       .transform((value) => value === "true"),
 
+    // "Continue with Google". Without both, the button isn't shown.
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_SECRET: z.string().optional(),
+
     // Proves that a request to /api/cron/* comes from the scheduler. Without
     // it, those routes refuse everyone.
     CRON_SECRET: z.string().min(32, "CRON_SECRET must be at least 32 characters").optional(),
@@ -42,6 +46,13 @@ const serverEnvSchema = z
         code: "custom",
         path: ["STORAGE_DRIVER"],
         message: 'Set STORAGE_DRIVER explicitly in production ("cloudinary" on Vercel).',
+      });
+    }
+    if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GOOGLE_CLIENT_ID"],
+        message: "Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither.",
       });
     }
     if (value.STORAGE_DRIVER === "cloudinary") {
@@ -61,4 +72,5 @@ if (!parsed.success) {
 export const env = {
   ...parsed.data,
   STORAGE_DRIVER: parsed.data.STORAGE_DRIVER ?? "local",
+  GOOGLE_ENABLED: Boolean(parsed.data.GOOGLE_CLIENT_ID),
 };
