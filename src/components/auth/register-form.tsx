@@ -125,6 +125,12 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
       {googleEnabled && <GoogleSignIn next={next} disabled={pending} onError={setFormError} />}
 
       <p className="text-center text-xs text-muted-foreground">
+        <Link href="/privacy" className="font-medium text-primary underline-offset-4 hover:underline">
+          How we use your data
+        </Link>
+      </p>
+
+      <p className="text-center text-xs text-muted-foreground">
         Government officials: your account is set up by your platform administrator.
       </p>
 

@@ -16,6 +16,7 @@ const columns = [
       { href: "/login", label: "Sign in" },
       { href: "/register", label: "Create account" },
       { href: "/my-reports", label: "My reports" },
+      { href: "/privacy", label: "Privacy" },
     ],
   },
 ];

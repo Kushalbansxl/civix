@@ -29,7 +29,7 @@ export default async function AuditLogPage() {
               </p>
             </div>
 
-            <p>{auditLog.performedBy?.name ?? "Deleted user"}</p>¸
+            <p>{auditLog.performedBy?.name ?? "Deleted user"}</p>
           </li>
         ))}
       </ul>

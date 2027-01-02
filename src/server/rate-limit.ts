@@ -17,6 +17,7 @@ export const RATE_LIMITS = {
   flag: { limit: 20, windowMs: 60 * 60 * 1000 }, // 20 flags / hour
   passwordChange: { limit: 10, windowMs: 60 * 60 * 1000 }, // 10 attempts / hour
   emailCode: { limit: 5, windowMs: 60 * 60 * 1000 }, // 5 codes per mailbox / hour
+  accountDelete: { limit: 5, windowMs: 60 * 60 * 1000 }, // 5 attempts / hour: each one could be a password guess
   demoSignIn: { limit: 60, windowMs: 60 * 60 * 1000 }, // 60 per address / hour
   staffAccount: { limit: 30, windowMs: 60 * 60 * 1000 }, // 30 accounts created or handed over / hour
 } satisfies Record<string, RateLimitRule>;

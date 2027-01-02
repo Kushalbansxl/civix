@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { isDeletedAccount } from "@/lib/auth/deleted-account";
 import { IssueStatus, Priority, RejectionReason } from "@/generated/prisma/enums";
 import { hasPermission } from "@/lib/auth/permissions";
 import { ACTIVE_STATUSES } from "@/lib/issues/engagement";
@@ -201,7 +202,9 @@ export async function getIssueForReview(issueId: string, reviewer: CurrentUser) 
     reporter:
       env.DEMO_MODE && !reporter.createdBy.email.endsWith("@civix.dev")
         ? { name: "A demo visitor", email: "Hidden on the demo site" }
-        : reporter.createdBy,
+        : isDeletedAccount(reporter.createdBy.email)
+          ? { name: reporter.createdBy.name, email: "Deleted their account" }
+          : reporter.createdBy,
     assignedDepartmentId: reporter.assignedDepartmentId,
     departments,
   };
